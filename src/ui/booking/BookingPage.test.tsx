@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -135,6 +135,70 @@ describe('date in the URL', () => {
     await waitFor(() => expect(heading()).toHaveTextContent('Среда, 11 марта'));
     expect(await findItem('Планирование спринта')).toBeInTheDocument();
   });
+});
+
+it('shows only the last chosen day when days are switched quickly', async () => {
+  const answers = new Map<string, () => void>();
+  const signals = new Map<string, AbortSignal>();
+  server.use(
+    http.get(API_URL, async ({ request }) => {
+      const date = new URL(request.url).searchParams.get('date') ?? '';
+      signals.set(date, request.signal);
+      await new Promise<void>((resolve) => answers.set(date, resolve));
+      return HttpResponse.json([
+        { id: date, date, start: '09:00', end: '10:00', title: `Встреча ${date}` },
+      ]);
+    }),
+  );
+  const asked = (date: string) => waitFor(() => expect(answers.has(date)).toBe(true));
+  const { user } = openDay(TOMORROW);
+  await asked(TOMORROW);
+  answers.get(TOMORROW)?.();
+  await findItem(`Встреча ${TOMORROW}`);
+
+  const next = screen.getByRole('button', { name: 'Следующий день' });
+  await user.click(next);
+  await asked(EMPTY_DAY);
+  await user.click(next);
+  await asked(FULL_DAY);
+  expect(signals.get(EMPTY_DAY)?.aborted).toBe(true);
+
+  // The answer for the skipped day comes first, while the chosen one is still loading.
+  answers.get(EMPTY_DAY)?.();
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.getByText('Загружаем расписание…')).toBeInTheDocument();
+  expect(screen.queryByText(/^Встреча/)).not.toBeInTheDocument();
+
+  answers.get(FULL_DAY)?.();
+  await findItem(`Встреча ${FULL_DAY}`);
+  expect(screen.getAllByText(/^Встреча/)).toHaveLength(1);
+});
+
+it('moves on to the new day at midnight', async () => {
+  const lateEvening = new Date(2026, 2, 10, 23, 59, 30);
+  vi.useFakeTimers({
+    toFake: ['Date', 'setTimeout', 'clearTimeout'],
+    now: lateEvening,
+    shouldAdvanceTime: true,
+  });
+  setNow(lateEvening);
+  openDay(TODAY);
+  expect(
+    await screen.findByText('На сегодня свободного времени не осталось.'),
+  ).toBeInTheDocument();
+
+  setNow(new Date(2026, 2, 11, 0, 0, 30));
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+  // The page stays on the same date, which is yesterday now.
+  expect(heading()).toHaveTextContent('Вторник, 10 марта');
+  expect(screen.getByText(/^Этот день прошёл/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Забронировать' })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Сегодня' }));
+  expect(heading()).toHaveTextContent('Среда, 11 марта');
+  await findTimeline();
+  expect(screen.getByRole('button', { name: 'Забронировать' })).toBeEnabled();
 });
 
 describe('timeline', () => {

@@ -303,6 +303,8 @@ describe('requests', () => {
       }),
     );
     requests.length = 0;
+    // The answer for the day must be newer than the week to replace it.
+    vi.setSystemTime(NOW.getTime() + 1000);
     await user.click(dayButton(TOMORROW_NAME));
 
     const day = screen.getByRole('list', { name: 'Расписание' });
@@ -314,6 +316,20 @@ describe('requests', () => {
     answer();
     expect(await screen.findByText('Новые данные')).toBeInTheDocument();
     expect(day).not.toHaveTextContent('Планирование спринта');
+  });
+
+  it('prefers a newer week to a day loaded earlier', async () => {
+    const { user } = openPage(`?date=${EMPTY_DAY}`);
+    await findDay();
+    store.add({ id: 'new', date: EMPTY_DAY, start: '10:00', end: '11:00', title: 'Новая встреча' });
+
+    vi.setSystemTime(NOW.getTime() + 1000);
+    await user.click(button('Неделя'));
+    await waitFor(() => expect(column(EMPTY_NAME)).toHaveTextContent('Новая встреча'));
+
+    server.use(http.get(API_URL, () => new Promise<never>(() => undefined)));
+    await user.click(dayButton(EMPTY_NAME));
+    expect(screen.getByRole('list', { name: 'Расписание' })).toHaveTextContent('Новая встреча');
   });
 
   it('keeps the day from the week when its refresh fails', async () => {

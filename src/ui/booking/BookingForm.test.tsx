@@ -285,6 +285,19 @@ describe('field errors', () => {
   });
 });
 
+it('does not book yesterday from a form left open over midnight', async () => {
+  const user = await openDay('2026-03-10');
+  await user.click(createButton());
+
+  vi.setSystemTime(new Date(2026, 2, 11, 0, 0, 5));
+  await user.click(submitButton());
+
+  await waitFor(() =>
+    expect(field('Дата')).toHaveAccessibleDescription('Нельзя забронировать прошедшую дату.'),
+  );
+  expect(count('POST')).toBe(0);
+});
+
 describe('409 conflict', () => {
   it('keeps the input, refreshes the times and allows another try', async () => {
     failures.set({ conflictOnNextSave: true });
