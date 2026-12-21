@@ -13,6 +13,10 @@ export const apiErrorMessages: Record<ApiErrorCode, string> = {
   INVALID_RESPONSE: 'Сервер вернул неожиданный ответ. Попробуйте позже.',
 };
 
+/** Replaces the CONFLICT text when the schedule could not be loaded after the conflict. */
+export const conflictNotRefreshedMessage =
+  'Это время только что заняли. Не удалось обновить расписание, выберите другое время или попробуйте ещё раз.';
+
 export function getErrorMessage(error: unknown): string {
   return apiErrorMessages[error instanceof ApiError ? error.code : 'SERVER_ERROR'];
 }

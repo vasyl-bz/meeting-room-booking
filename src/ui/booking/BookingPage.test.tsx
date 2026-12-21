@@ -137,7 +137,7 @@ describe('timeline', () => {
     openDay(TOMORROW);
     await findTimeline();
 
-    expect(screen.getByRole('button', { name: /12:30–13:00.*Свободно/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /12:30–13:00.*Свободно/ })).toBeEnabled();
     expect(screen.getByText('11:30–11:45, меньше 30 минут')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /11:30/ })).not.toBeInTheDocument();
   });
@@ -240,7 +240,7 @@ describe('states of the day', () => {
   it('shows loading first', async () => {
     openDay(TOMORROW);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Загружаем расписание…');
+    expect(screen.getByText('Загружаем расписание…')).toHaveRole('status');
     await findTimeline();
     expect(screen.queryByText('Загружаем расписание…')).not.toBeInTheDocument();
   });
@@ -254,8 +254,8 @@ describe('states of the day', () => {
     openDay(date);
 
     const timeline = await findTimeline();
-    expect(screen.getByRole('status')).toHaveTextContent(message);
-    expect(within(timeline).queryAllByRole('button')).toHaveLength(freeSlots);
+    expect(screen.getByText(message)).toHaveRole('status');
+    expect(within(timeline).queryAllByRole('button', { name: /Свободно/ })).toHaveLength(freeSlots);
   });
 
   it('says when no time is left today', async () => {

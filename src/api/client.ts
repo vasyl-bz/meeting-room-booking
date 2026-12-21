@@ -3,6 +3,9 @@ import { apiBaseUrl } from '../config';
 import { errorBodySchema, type ErrorBody } from './contract';
 import { ApiError } from './errors';
 
+/** Covers the whole request, including the response body. */
+const TIMEOUT_MS = 15_000;
+
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
@@ -11,21 +14,22 @@ interface RequestOptions {
 
 /**
  * Sends a request and validates the response. Every failure becomes an ApiError,
- * except an aborted request: its AbortError is passed on, because nothing went wrong.
+ * except a request aborted by the caller: its AbortError is passed on, because nothing
+ * went wrong.
  */
 export async function request<Schema extends z.ZodType>(
   path: string,
   schema: Schema,
   { method = 'GET', body, signal }: RequestOptions = {},
 ): Promise<z.infer<Schema>> {
-  const { response, text } = await send(`${apiBaseUrl}${path}`, {
+  const init: RequestInit = {
     method,
-    signal: signal ?? null,
     ...(body !== undefined && {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
-  });
+  };
+  const { response, text } = await send(`${apiBaseUrl}${path}`, init, signal);
 
   const json = parseJson(text);
   if (!response.ok) {
@@ -42,15 +46,25 @@ export async function request<Schema extends z.ZodType>(
 }
 
 /** Reads the body here too, because the connection can also drop while it is loading. */
-async function send(url: string, init: RequestInit) {
+async function send(url: string, init: RequestInit, callerSignal?: AbortSignal) {
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
+  const signal = callerSignal ? AbortSignal.any([callerSignal, timeout.signal]) : timeout.signal;
+
   try {
-    const response = await fetch(url, init);
+    const response = await fetch(url, { ...init, signal });
     return { response, text: await response.text() };
   } catch (error) {
-    if (init.signal?.aborted) {
+    if (callerSignal?.aborted) {
       throw error;
     }
-    throw new ApiError('NETWORK', 'Request failed', { cause: error });
+    const timedOut = timeout.signal.aborted;
+    throw new ApiError('NETWORK', timedOut ? 'Request timed out' : 'Request failed', {
+      timedOut,
+      cause: error,
+    });
+  } finally {
+    clearTimeout(timer);
   }
 }
 

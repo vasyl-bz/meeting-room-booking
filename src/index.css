@@ -8,6 +8,8 @@
   --color-surface: #f3f6f7;
   --color-accent: #0b6b5d;
   --color-accent-soft: #e1f1ed;
+  --color-danger: #a92222;
+  --color-danger-soft: #fcebea;
 }
 
 @layer base {

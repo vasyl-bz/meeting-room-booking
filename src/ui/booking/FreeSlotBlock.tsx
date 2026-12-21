@@ -1,12 +1,18 @@
 import type { FreeSlot } from '../../domain/free-slots';
+import { formatTimeRange } from './format';
 import { blockStyle } from './timeline-scale';
 
 /** Below this height a line of text does not fit. */
 const MIN_TEXT_HEIGHT_PX = 18;
 
-export function FreeSlotBlock({ slot }: { slot: FreeSlot }) {
+interface FreeSlotBlockProps {
+  slot: FreeSlot;
+  onSelect: (slot: FreeSlot) => void;
+}
+
+export function FreeSlotBlock({ slot, onSelect }: FreeSlotBlockProps) {
   const style = blockStyle(slot);
-  const time = `${slot.start}–${slot.end}`;
+  const time = formatTimeRange(slot);
 
   if (!slot.bookable) {
     return (
@@ -25,11 +31,12 @@ export function FreeSlotBlock({ slot }: { slot: FreeSlot }) {
     <li style={style} className="absolute inset-x-0">
       <button
         type="button"
-        disabled
-        className="flex size-full items-center gap-2.5 rounded-sm border border-dashed border-muted/50 px-3 text-left text-sm text-muted"
+        onClick={() => onSelect(slot)}
+        className="flex size-full items-center gap-2.5 rounded-sm border border-dashed border-muted/50 px-3 text-left text-sm text-muted hover:border-solid hover:border-accent hover:bg-accent-soft hover:text-accent"
       >
         <span className="font-semibold">{time}</span>
         Свободно
+        <span className="sr-only">, забронировать</span>
       </button>
     </li>
   );

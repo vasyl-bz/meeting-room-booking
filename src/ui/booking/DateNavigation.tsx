@@ -24,7 +24,7 @@ export function DateNavigation({ date, today, onSelect }: DateNavigationProps) {
   }
 
   return (
-    <nav aria-label="Выбор даты" className="flex flex-wrap items-center gap-2">
+    <nav aria-label="Выбор даты" className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
       <Button
         className="grid w-11 place-items-center"
         aria-label="Предыдущий день"

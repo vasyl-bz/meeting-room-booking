@@ -85,6 +85,51 @@ describe('errors detected by the client', () => {
   });
 });
 
+describe('timeout', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['loading', () => listBookings(TOMORROW)],
+    ['loading that the caller can abort', () => listBookings(TOMORROW, new AbortController().signal)],
+    ['creating', () => createBooking(input)],
+    ['updating', () => updateBooking('seed_1_1', { title: 'x' })],
+    ['deleting', () => deleteBooking('seed_1_1')],
+  ])('%s fails as a network error after 15 seconds', async (_, send) => {
+    server.use(http.all('*', () => new Promise<never>(() => undefined)));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const settled = vi.fn();
+    const result = send().catch((error: unknown) => {
+      settled();
+      return error;
+    });
+
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(settled).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await result).toMatchObject({ code: 'NETWORK', timedOut: true });
+  });
+
+  it('covers a response body that never ends', async () => {
+    // Replaces fetch itself: MSW cannot abort a half-sent response cleanly in Node.
+    vi.spyOn(globalThis, 'fetch').mockImplementation((_, init) => {
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('['));
+          init?.signal?.addEventListener('abort', () => controller.error(new Error('Aborted')));
+        },
+      });
+      return Promise.resolve(new Response(body));
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const result = listBookings(TOMORROW).catch((error: unknown) => error);
+
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    expect(await result).toMatchObject({ code: 'NETWORK', timedOut: true });
+  });
+});
+
 it('passes on an abort instead of reporting an error', async () => {
   const controller = new AbortController();
   const result = listBookings(TOMORROW, controller.signal);

@@ -44,6 +44,12 @@ export const ClockIcon = () => (
   </Icon>
 );
 
+export const PencilIcon = () => (
+  <Icon>
+    <path d="M10.75 2.75l2.5 2.5L5.5 13H3v-2.5z" />
+  </Icon>
+);
+
 export const ChevronIcon = ({ direction }: { direction: 'left' | 'right' }) => (
   <Icon>
     <path d={direction === 'left' ? 'M10 3 5 8l5 5' : 'm6 3 5 5-5 5'} />
