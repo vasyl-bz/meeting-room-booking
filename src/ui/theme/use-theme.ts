@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type Theme = 'light' | 'dark';
+type Theme = 'light' | 'dark';
 
 /** The script in index.html reads the same key before the first paint. */
 const STORAGE_KEY = 'meeting-room-booking:theme';

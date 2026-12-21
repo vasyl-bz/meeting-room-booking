@@ -10,7 +10,7 @@ import { findConflict, validateBooking } from '../domain/rules';
 import { fromMinutes, toMinutes } from '../domain/time';
 
 /** Failures that can be switched on to demonstrate error handling. */
-export interface FailureState {
+interface FailureState {
   /** Someone else takes the time just before the next save. Turns itself off. */
   conflictOnNextSave: boolean;
   /** Loading bookings fails until this is turned off. */
