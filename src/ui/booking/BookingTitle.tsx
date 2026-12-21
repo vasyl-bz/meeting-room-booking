@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useFittingLines } from './use-fitting-lines';
 
 interface BookingTitleProps {
   title: string;
@@ -11,28 +11,7 @@ interface BookingTitleProps {
  * only when the text is cut off, to avoid extra Tab stops.
  */
 export function BookingTitle({ title, expanded, onToggle }: BookingTitleProps) {
-  const boxRef = useRef<HTMLDivElement>(null);
-  const textRef = useRef<HTMLSpanElement>(null);
-  const [lines, setLines] = useState(1);
-  const [truncated, setTruncated] = useState(false);
-
-  useLayoutEffect(() => {
-    function measure() {
-      const box = boxRef.current;
-      const text = textRef.current;
-      // The block grows with expanded text, so there is nothing to measure then.
-      if (!box || !text || expanded) {
-        return;
-      }
-      const lineHeight = parseFloat(getComputedStyle(text).lineHeight) || box.clientHeight;
-      const fitting = Math.max(1, Math.floor(box.clientHeight / lineHeight) || 1);
-      setLines(fitting);
-      setTruncated(text.scrollHeight > fitting * lineHeight + 1);
-    }
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [title, expanded]);
+  const { boxRef, textRef, lines, truncated } = useFittingLines(title, !expanded);
 
   const text = (
     <span

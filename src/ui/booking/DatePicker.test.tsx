@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { calendar, day } from '../test-render';
 import { DatePicker } from './DatePicker';
-import { addMonths, getMonthWeeks, startOfWeek } from './month-grid';
+import { addMonths, getMonthWeeks, startOfWeek } from './calendar-grid';
 
 const TODAY = '2026-03-10'; // Tuesday
 const SELECTED = '2026-03-12';

@@ -90,15 +90,15 @@ export function createHandlers({ store, failures, now, delayMs }: MockServerOpti
       if (failures.get().loadingError) {
         return errorResponse(500, { code: 'SERVER_ERROR', message: 'Simulated failure' });
       }
-      const date = new URL(request.url).searchParams.get('date') ?? '';
-      if (!isValidDate(date)) {
+      const range = readRange(new URL(request.url).searchParams);
+      if (!range) {
         return validationError([]);
       }
       return HttpResponse.json(
         store
           .all()
-          .filter((booking) => booking.date === date)
-          .sort((a, b) => a.start.localeCompare(b.start)),
+          .filter(({ date }) => range.from <= date && date <= range.to)
+          .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)),
       );
     }),
 
@@ -147,6 +147,21 @@ export function createHandlers({ store, failures, now, delayMs }: MockServerOpti
       return new HttpResponse(null, { status: 204 });
     }),
   ];
+}
+
+/** Reads either ?date= or ?from=&to=, both ends included. Returns undefined if it is invalid. */
+function readRange(params: URLSearchParams): { from: string; to: string } | undefined {
+  const date = params.get('date');
+  const from = params.get('from');
+  const to = params.get('to');
+  if (date !== null) {
+    const isAlone = from === null && to === null;
+    return isAlone && isValidDate(date) ? { from: date, to: date } : undefined;
+  }
+  if (from === null || to === null || !isValidDate(from) || !isValidDate(to) || from > to) {
+    return undefined;
+  }
+  return { from, to };
 }
 
 /** Returns undefined for malformed JSON or a body that does not match the schema. */

@@ -6,11 +6,26 @@ import { ApiError } from './errors';
 
 const BASE_PATH = '/api/bookings';
 
-export async function listBookings(date: string, signal?: AbortSignal): Promise<Booking[]> {
+export function listBookings(date: string, signal?: AbortSignal): Promise<Booking[]> {
+  return requestList({ date }, signal);
+}
+
+/** Loads several days with one request. Both ends are included. */
+export function listBookingsInRange(
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+): Promise<Booking[]> {
+  return requestList({ from, to }, signal);
+}
+
+async function requestList(
+  params: Record<string, string>,
+  signal: AbortSignal | undefined,
+): Promise<Booking[]> {
   try {
-    return await request(`${BASE_PATH}?date=${encodeURIComponent(date)}`, bookingListSchema, {
-      signal,
-    });
+    const query = new URLSearchParams(params).toString();
+    return await request(`${BASE_PATH}?${query}`, bookingListSchema, { signal });
   } catch (error) {
     // The list always exists, so 404 means a wrong API address, not a deleted booking.
     if (error instanceof ApiError && error.code === 'NOT_FOUND') {

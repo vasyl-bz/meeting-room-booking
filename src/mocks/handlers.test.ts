@@ -54,6 +54,51 @@ describe('GET', () => {
   });
 });
 
+describe('GET with a range', () => {
+  const load = async (from: string, to: string) => {
+    const { status, body } = await send('GET', `?from=${from}&to=${to}`);
+    return { status, ids: (body as Booking[]).map(({ id }) => id) };
+  };
+
+  it('includes both ends and nothing outside them', async () => {
+    const add = (id: string, date: string) =>
+      store.add({ id, date, start: '10:00', end: '11:00' });
+    add('after', '2026-04-13');
+    add('last', '2026-04-12');
+    add('first', '2026-04-06');
+    add('before', '2026-04-05');
+
+    expect(await load('2026-04-06', '2026-04-12')).toEqual({ status: 200, ids: ['first', 'last'] });
+    expect(await load('2026-04-06', '2026-04-06')).toEqual({ status: 200, ids: ['first'] });
+  });
+
+  it('sorts by date and then by time', async () => {
+    store.add({ id: 'early', date: TOMORROW, start: '12:30', end: '13:00' });
+
+    const { ids } = await load('2026-03-10', TOMORROW);
+    expect(ids).toEqual([
+      'seed_0_1', 'seed_0_2', 'seed_0_3', 'seed_0_4', 'seed_0_5',
+      'seed_1_1', 'seed_1_2', 'seed_1_3', 'early', 'seed_1_4', 'seed_1_5',
+    ]);
+  });
+
+  it('works across the new year', async () => {
+    store.add({ id: 'new', date: '2027-01-01', start: '10:00', end: '11:00' });
+    expect(await load('2026-12-28', '2027-01-03')).toEqual({ status: 200, ids: ['new'] });
+  });
+
+  it.each([
+    ['no end', '?from=2026-03-09'],
+    ['no start', '?to=2026-03-15'],
+    ['an impossible date', '?from=2026-02-30&to=2026-03-15'],
+    ['a malformed date', '?from=2026-03-09&to=15.03.2026'],
+    ['the end before the start', '?from=2026-03-15&to=2026-03-09'],
+    ['a day and a range together', '?date=2026-03-09&from=2026-03-09&to=2026-03-15'],
+  ])('returns 422 for %s', async (_, query) => {
+    expect(await send('GET', query)).toMatchObject({ status: 422, body: { code: 'VALIDATION' } });
+  });
+});
+
 describe('POST', () => {
   it('returns 201 with an editable booking and stores it', async () => {
     const { status, body } = await send('POST', '', {

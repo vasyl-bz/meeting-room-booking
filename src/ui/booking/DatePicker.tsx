@@ -12,7 +12,7 @@ import { addDays, isValidDate } from '../../domain/time';
 import { controlClass } from '../shared/Field';
 import { CalendarIcon, ChevronIcon } from '../shared/icons';
 import { formatFullDate, formatMonth, formatNumericDate, WEEKDAYS } from './format';
-import { addMonths, getMonthWeeks, isSameMonth, startOfWeek } from './month-grid';
+import { addMonths, getMonthWeeks, isSameMonth, startOfWeek } from './calendar-grid';
 
 interface DatePickerProps {
   ref?: Ref<HTMLButtonElement>;
@@ -26,6 +26,9 @@ interface DatePickerProps {
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
 }
+
+/** On the narrowest phones, the button must fit in one row with the arrows. */
+const narrowClass = 'max-[22.5rem]:gap-1 max-[22.5rem]:px-2 max-[22.5rem]:text-sm max-[22.5rem]:proportional-nums';
 
 /** Button with a date that opens a calendar. Follows the ARIA date picker dialog pattern. */
 export function DatePicker({
@@ -60,7 +63,7 @@ export function DatePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className={`flex w-full cursor-pointer items-center justify-between gap-2 ${controlClass}`}
+        className={`flex w-full cursor-pointer items-center justify-between gap-2 whitespace-nowrap ${controlClass} ${narrowClass}`}
         {...buttonProps}
       >
         {text}
@@ -240,7 +243,7 @@ function DayButton(props: DayButtonProps) {
           onSelect(date);
         }
       }}
-      className={`grid h-10 w-10 cursor-pointer place-items-center rounded-full text-sm transition-colors touch:size-control ${look} ${isToday ? 'inset-ring-2 inset-ring-accent' : ''}`}
+      className={`grid h-10 w-10 cursor-pointer place-items-center rounded-full text-sm transition-colors touch:h-control touch:w-[min(var(--spacing-control),calc((100vw-2.25rem)/7))] ${look} ${isToday ? 'inset-ring-2 inset-ring-accent' : ''}`}
     >
       {Number(date.slice(8))}
     </button>

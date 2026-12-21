@@ -8,6 +8,12 @@ export function startOfWeek(date: string): string {
   return addDays(date, -daysSinceMonday);
 }
 
+/** Seven days from Monday to Sunday. */
+export function getWeek(date: string): string[] {
+  const monday = startOfWeek(date);
+  return Array.from({ length: 7 }, (_, day) => addDays(monday, day));
+}
+
 /** Moves by whole months and keeps the day, or takes the last one of a shorter month. */
 export function addMonths(date: string, months: number): string {
   const source = parseDate(date);
@@ -23,7 +29,5 @@ export function isSameMonth(a: string, b: string): boolean {
 /** Weeks of the month with the date. Always six, so that the panel keeps its height. */
 export function getMonthWeeks(date: string): string[][] {
   const first = startOfWeek(`${date.slice(0, 7)}-01`);
-  return Array.from({ length: WEEKS_SHOWN }, (_, week) =>
-    Array.from({ length: 7 }, (_, day) => addDays(first, week * 7 + day)),
-  );
+  return Array.from({ length: WEEKS_SHOWN }, (_, week) => getWeek(addDays(first, week * 7)));
 }

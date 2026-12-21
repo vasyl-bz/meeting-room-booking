@@ -1,30 +1,36 @@
 import { useCallback, useRef, useState, type MouseEvent } from 'react';
 import type { Booking } from '../../domain/booking';
-import { getFreeSlots, type FreeSlot } from '../../domain/free-slots';
-import { addDays, toDateString, toTimeString } from '../../domain/time';
-import { Button } from '../shared/Button';
-import { ErrorMessage } from '../shared/ErrorMessage';
-import { ClockIcon } from '../shared/icons';
+import { addDays, toDateString } from '../../domain/time';
+import { usePointerFlag } from '../shared/use-pointer-flag';
 import { ThemeButton } from '../theme/ThemeButton';
 import { editButtonId } from './BookingBlock';
-import { BookingFormDialog, type FormTarget } from './BookingFormDialog';
-import { DateNavigation } from './DateNavigation';
+import { BookingFormDialog } from './BookingFormDialog';
+import { startOfWeek } from './calendar-grid';
+import { DayView } from './DayView';
 import { DeleteDialog } from './DeleteDialog';
-import { DayTimeline, isWorkingTime, scrollToCurrentTime, TimelineSkeleton } from './DayTimeline';
-import { apiErrorMessages, getErrorMessage } from './error-messages';
+import { apiErrorMessages } from './error-messages';
 import { findSlotButton } from './FreeSlotBlock';
-import { formatFullDate, formatShortDate, formatTimeRange } from './format';
-import { useBookings } from './queries';
+import {
+  formatDateRange,
+  formatFullDate,
+  formatShortDate,
+  formatTimeRange,
+  keepDatesTogether,
+} from './format';
+import type { OpenDialog } from './open-dialog';
 import { ResultMessage } from './ResultMessage';
 import { useNow } from './use-now';
-import { useSelectedDate } from './use-selected-date';
-
-type OpenDialog = FormTarget | { mode: 'delete'; booking: Booking };
+import { useScheduleUrl } from './use-schedule-url';
+import { ViewSwitch } from './ViewSwitch';
+import { WeekView } from './WeekView';
 
 export function BookingPage() {
+  usePointerFlag();
   const now = useNow();
   const today = toDateString(now);
-  const [date, selectDate] = useSelectedDate(today);
+  const { date, view, open } = useScheduleUrl(today);
+  const isWeek = view === 'week';
+  const monday = startOfWeek(date);
   const [dialog, setDialog] = useState<OpenDialog>();
   const [message, setMessage] = useState<string>();
   const hideMessage = useCallback(() => setMessage(undefined), []);
@@ -45,9 +51,9 @@ export function BookingPage() {
     openerRef.current = event.target instanceof Element ? event.target.closest('button') : null;
   }
 
-  function showTomorrow() {
-    selectDate(addDays(today, 1));
-    // The pressed button disappears together with today.
+  function openDay(day: string) {
+    open(day, 'day');
+    // The pressed button disappears together with its day or week.
     headingRef.current?.focus();
   }
 
@@ -63,7 +69,7 @@ export function BookingPage() {
   function handleSaved(booking: Booking) {
     const action = dialog?.mode === 'edit' ? 'изменено' : 'создано';
     finish(booking, `Бронирование ${action}: ${formatWhen(booking)}`);
-    selectDate(booking.date);
+    open(booking.date);
   }
 
   function handleDialogClosed() {
@@ -80,17 +86,20 @@ export function BookingPage() {
     // the last resort, for example while another day is loading.
     const nearby =
       booking &&
-      (document.getElementById(editButtonId(booking.id)) ?? findSlotButton(booking.start));
+      (document.getElementById(editButtonId(booking.id)) ?? findSlotButton(booking.date, booking.start));
     (nearby ?? headingRef.current)?.focus();
   }
 
   return (
-    <div>
+    // The week fills the screen, whatever the height of the parts above it.
+    <div className={isWeek ? 'flex min-h-svh flex-col' : ''}>
       <header className="sticky top-0 z-10 bg-page">
-        <div className="mx-auto flex h-header max-w-page items-center justify-between gap-3 px-4">
+        <div
+          className={`mx-auto flex min-h-header items-center justify-between gap-3 px-4 ${isWeek ? 'max-w-week compact:min-h-control' : 'max-w-page'}`}
+        >
           {/* The message takes the place of the name, so it never covers a control. */}
-          <div className="grid items-center *:col-start-1 *:row-start-1">
-            <h1 className={`font-medium text-muted ${message ? 'opacity-0' : ''}`}>
+          <div className="grid min-w-0 items-center *:col-start-1 *:row-start-1">
+            <h1 className={`font-medium hyphens-auto text-muted wrap-anywhere ${message ? 'opacity-0' : ''}`}>
               Бронирование переговорной
             </h1>
             <ResultMessage message={message} onExpire={hideMessage} />
@@ -100,24 +109,38 @@ export function BookingPage() {
       </header>
       <main
         onClickCapture={rememberPressedButton}
-        className="mx-auto max-w-page px-4 pt-2 pb-8 sm:pt-6"
+        className={`mx-auto px-4 pt-2 ${isWeek ? 'flex w-full max-w-week flex-1 flex-col pb-6 compact:pt-0 compact:pb-2' : 'max-w-page pb-8 sm:pt-6'}`}
       >
-        <h2
-          ref={headingRef}
-          tabIndex={-1}
-          aria-live="polite"
-          className="mb-5 text-2xl leading-tight font-semibold tracking-tight text-balance proportional-nums sm:text-3xl"
+        <div
+          className={`flex flex-wrap items-center justify-between gap-x-4 ${isWeek ? 'mb-4 gap-y-3 compact:mb-1.5 compact:gap-y-1.5' : 'mb-5 gap-y-4'}`}
         >
-          {/* A no-break space keeps the day next to its month. */}
-          {formatFullDate(date).replace(/(\d) /, '$1\u00a0')}
-        </h2>
-        <DayView
-          date={date}
-          now={now}
-          onSelectDate={selectDate}
-          onShowTomorrow={showTomorrow}
-          onOpenDialog={openDialog}
-        />
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            aria-live="polite"
+            className={`text-2xl leading-tight font-semibold tracking-tight text-balance proportional-nums in-data-pointer:outline-none sm:text-3xl ${isWeek ? 'compact:text-lg' : ''}`}
+          >
+            {keepDatesTogether(isWeek ? formatDateRange(monday, addDays(monday, 6)) : formatFullDate(date))}
+          </h2>
+          <ViewSwitch view={view} onChange={(next) => open(date, next)} />
+        </div>
+        {isWeek ? (
+          <WeekView
+            date={date}
+            now={now}
+            onSelectDate={open}
+            onOpenDay={openDay}
+            onOpenDialog={openDialog}
+          />
+        ) : (
+          <DayView
+            date={date}
+            now={now}
+            onSelectDate={open}
+            onShowTomorrow={() => openDay(addDays(today, 1))}
+            onOpenDialog={openDialog}
+          />
+        )}
       </main>
       {dialog?.mode === 'delete' && (
         <DeleteDialog
@@ -145,125 +168,4 @@ export function BookingPage() {
 
 function formatWhen(booking: Booking): string {
   return `${formatShortDate(booking.date)}, ${formatTimeRange(booking)}`;
-}
-
-interface DayViewProps {
-  date: string;
-  now: Date;
-  onSelectDate: (date: string) => void;
-  onShowTomorrow: () => void;
-  onOpenDialog: (dialog: OpenDialog) => void;
-}
-
-function DayView({ date, now, onSelectDate, onShowTomorrow, onOpenDialog }: DayViewProps) {
-  const { data: bookings, error, isFetching, refetch } = useBookings(date);
-  const today = toDateString(now);
-  const time = toTimeString(now);
-  const slots = bookings ? getFreeSlots(date, bookings, now) : [];
-  const summary = bookings && getDaySummary(date, bookings, slots, today);
-
-  const hasFreeTime = slots.some(({ bookable }) => bookable);
-  const showCurrentTime = date === today && isWorkingTime(time);
-
-  const openCreateForm = (start: string) => onOpenDialog({ mode: 'create', date, start });
-
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <DateNavigation date={date} today={today} onSelect={onSelectDate} />
-        <Button
-          variant="primary"
-          className="w-full px-6 sm:w-auto"
-          disabled={!bookings || date < today}
-          onClick={() => openCreateForm(slots.find(({ bookable }) => bookable)?.start ?? '')}
-        >
-          Забронировать
-        </Button>
-      </div>
-
-      {error && (
-        <ErrorMessage className="mt-5">
-          <p className="font-semibold">
-            {bookings
-              ? 'Расписание не обновилось, показаны прежние данные'
-              : 'Не удалось загрузить расписание'}
-          </p>
-          <p className="mt-1">{getErrorMessage(error)}</p>
-          <Button
-            variant="primary"
-            className="mt-3 mb-1 px-4"
-            disabled={isFetching}
-            onClick={() => void refetch()}
-          >
-            {isFetching ? 'Загружаем…' : 'Повторить'}
-          </Button>
-        </ErrorMessage>
-      )}
-
-      {!bookings && !error && (
-        <>
-          <p role="status" className="mt-5 text-muted">
-            Загружаем расписание…
-          </p>
-          <TimelineSkeleton />
-        </>
-      )}
-
-      {bookings && (summary || showCurrentTime) && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-4">
-          {summary && (
-            <p role="status" className="text-muted">
-              {summary}
-            </p>
-          )}
-          <div className="-ml-4 flex">
-            {date === today && !hasFreeTime && (
-              <Button className="px-4 text-accent" onClick={onShowTomorrow}>
-                Показать завтра
-              </Button>
-            )}
-            {showCurrentTime && (
-              <Button
-                className="flex items-center gap-1.5 px-4 text-accent"
-                onClick={scrollToCurrentTime}
-              >
-                <ClockIcon />
-                Сейчас {time}
-              </Button>
-            )}
-          </div>
-        </div>
-      )}
-      {bookings && (
-        <DayTimeline
-          date={date}
-          bookings={bookings}
-          slots={slots}
-          now={now}
-          onSelectSlot={(slot) => openCreateForm(slot.start)}
-          onEdit={(booking) => onOpenDialog({ mode: 'edit', booking })}
-          onDelete={(booking) => onOpenDialog({ mode: 'delete', booking })}
-        />
-      )}
-    </>
-  );
-}
-
-function getDaySummary(
-  date: string,
-  bookings: readonly Booking[],
-  slots: readonly FreeSlot[],
-  today: string,
-): string | undefined {
-  if (date < today) {
-    return bookings.length > 0
-      ? 'Этот день прошёл, доступен только просмотр.'
-      : 'Этот день прошёл, бронирований не было.';
-  }
-  if (!slots.some(({ bookable }) => bookable)) {
-    return date === today
-      ? 'На сегодня свободного времени не осталось.'
-      : 'Весь день занят. Выберите другую дату.';
-  }
-  return bookings.length === 0 ? 'На этот день бронирований пока нет.' : undefined;
 }

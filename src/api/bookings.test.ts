@@ -1,7 +1,13 @@
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestServer } from '../mocks/test-server';
-import { createBooking, deleteBooking, listBookings, updateBooking } from './bookings';
+import {
+  createBooking,
+  deleteBooking,
+  listBookings,
+  listBookingsInRange,
+  updateBooking,
+} from './bookings';
 
 const URL = 'http://api.test/api/bookings';
 const TOMORROW = '2026-03-11';
@@ -26,6 +32,16 @@ describe('successful requests', () => {
     await expect(deleteBooking(created.id)).resolves.toBeUndefined();
     expect(await listBookings(input.date)).toEqual([]);
   });
+});
+
+it('loads several days with one request', async () => {
+  const urls: string[] = [];
+  server.events.on('request:start', ({ request }) => void urls.push(request.url));
+  const bookings = await listBookingsInRange('2026-03-09', '2026-03-10');
+  server.events.removeAllListeners();
+
+  expect(urls).toEqual([`${URL}?from=2026-03-09&to=2026-03-10`]);
+  expect(new Set(bookings.map(({ date }) => date))).toEqual(new Set(['2026-03-09', '2026-03-10']));
 });
 
 describe('errors reported by the server', () => {

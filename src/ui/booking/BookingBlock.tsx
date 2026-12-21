@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import type { Booking } from '../../domain/booking';
-import { hasEnded, isEditable, isOwn, isPast } from '../../domain/rules';
-import { CheckIcon, ClockIcon, LockIcon, PencilIcon, PersonIcon, TrashIcon } from '../shared/icons';
+import { hasEnded, isEditable, isOwn } from '../../domain/rules';
+import { CheckIcon, ClockIcon, PencilIcon, TrashIcon } from '../shared/icons';
+import { getBookingColor, getOwnerLabel, getProgressLabel, OwnerIcon } from './booking-look';
 import { BookingTitle } from './BookingTitle';
 import { formatTimeRange, getTitle } from './format';
 import { getDuration, rangeOf } from './timeline-scale';
@@ -21,13 +22,11 @@ export const editButtonId = (bookingId: string) => `edit-${bookingId}`;
 
 export function BookingBlock({ booking, now, onEdit, onDelete }: BookingBlockProps) {
   const [expanded, setExpanded] = useState(false);
-  const own = isOwn(booking);
-  const started = isPast(booking, now);
-  const ended = hasEnded(booking, now);
+  const progress = getProgressLabel(booking, now);
   const editable = isEditable(booking, now);
   const title = getTitle(booking);
 
-  const color = ended ? 'bg-past text-muted' : own ? 'bg-own text-on-own' : 'bg-other text-on-other';
+  const color = getBookingColor(booking, now);
   const padding = getDuration(booking) < ROOMY_MINUTES ? 'py-1' : 'py-2';
   const room = editable ? 'pr-25 sm:pr-60' : 'pr-3';
   const size = expanded ? 'z-1 h-auto min-h-control ring-2 ring-edge' : '';
@@ -40,13 +39,14 @@ export function BookingBlock({ booking, now, onEdit, onDelete }: BookingBlockPro
       <p className="flex gap-x-2.5 text-xs leading-4 whitespace-nowrap">
         <span className="font-semibold">{formatTimeRange(booking)}</span>
         <span className="flex items-center gap-1">
-          {own ? <PersonIcon /> : <LockIcon />}
-          {own ? 'Моя бронь' : 'Чужая бронь'}
+          <OwnerIcon own={isOwn(booking)} />
+          {/* On the narrowest phones, the buttons or the progress need its place. The icon stays. */}
+          <span className={editable || progress ? 'max-[22.5rem]:sr-only' : ''}>{getOwnerLabel(booking)}</span>
         </span>
-        {started && (
+        {progress && (
           <span className="flex items-center gap-1">
-            {ended ? <CheckIcon /> : <ClockIcon />}
-            {ended ? 'Прошла' : 'Идёт'}
+            {hasEnded(booking, now) ? <CheckIcon /> : <ClockIcon />}
+            {progress}
           </span>
         )}
       </p>

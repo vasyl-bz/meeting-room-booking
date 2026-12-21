@@ -8,6 +8,33 @@ const fullDateFormat = new Intl.DateTimeFormat('ru-RU', {
   year: 'numeric',
 });
 
+/** For example, "9–15 марта 2026 г." or "28 декабря 2026 г. – 3 января 2027 г." */
+export function formatDateRange(from: string, to: string): string {
+  return rangeFormat.formatRange(parseDate(from), parseDate(to));
+}
+
+const rangeFormat = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/** For example, "Среда, 11 марта" */
+export function formatDayName(date: string): string {
+  return capitalize(dayNameFormat.format(parseDate(date)));
+}
+
+const dayNameFormat = new Intl.DateTimeFormat('ru-RU', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+/** Keeps a day with its month and a year with "г." when the text wraps. */
+export function keepDatesTogether(text: string): string {
+  return text.replace(/(\d) (?=[а-я])/g, '$1\u00a0');
+}
+
 const shortDateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
 
 /** For example, "Среда, 11 марта 2026 г." */
