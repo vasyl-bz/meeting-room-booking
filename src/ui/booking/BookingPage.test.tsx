@@ -1,11 +1,10 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Booking } from '../../domain/booking';
 import { createTestServer } from '../../mocks/test-server';
-import { App } from '../App';
-import { createQueryClient } from '../query-client';
+import { renderApp } from '../test-render';
 
 // Tuesday. The seed bookings are placed relative to this day.
 const NOW = new Date(2026, 2, 10, 12, 0);
@@ -32,12 +31,7 @@ afterEach(() => {
 afterAll(() => server.close());
 
 function openPage(search: string) {
-  window.history.replaceState(null, '', `/${search}`);
-  const queryClient = createQueryClient();
-  const defaults = queryClient.getDefaultOptions();
-  queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retryDelay: 0 } });
-  render(<App queryClient={queryClient} />);
-  return { queryClient, user: userEvent.setup() };
+  return { queryClient: renderApp(search), user: userEvent.setup() };
 }
 
 const openDay = (date: string) => openPage(`?date=${date}`);

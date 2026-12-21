@@ -50,6 +50,12 @@ export const PencilIcon = () => (
   </Icon>
 );
 
+export const TrashIcon = () => (
+  <Icon>
+    <path d="M2.75 4.25h10.5M6 4.25V2.5h4v1.75M4.25 4.25l.5 9.25h6.5l.5-9.25M6.75 7v4M9.25 7v4" />
+  </Icon>
+);
+
 export const ChevronIcon = ({ direction }: { direction: 'left' | 'right' }) => (
   <Icon>
     <path d={direction === 'left' ? 'M10 3 5 8l5 5' : 'm6 3 5 5-5 5'} />

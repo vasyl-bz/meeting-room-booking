@@ -13,6 +13,7 @@ interface DayTimelineProps {
   now: Date;
   onSelectSlot: (slot: FreeSlot) => void;
   onEdit: (booking: Booking) => void;
+  onDelete: (booking: Booking) => void;
 }
 
 export function DayTimeline({
@@ -22,12 +23,21 @@ export function DayTimeline({
   now,
   onSelectSlot,
   onEdit,
+  onDelete,
 }: DayTimelineProps) {
   // One list in time order, so that reading and Tab order follow the day.
   const items = [
     ...bookings.map((booking) => ({
       start: booking.start,
-      element: <BookingBlock key={booking.id} booking={booking} now={now} onEdit={onEdit} />,
+      element: (
+        <BookingBlock
+          key={booking.id}
+          booking={booking}
+          now={now}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      ),
     })),
     ...slots.map((slot) => ({
       start: slot.start,

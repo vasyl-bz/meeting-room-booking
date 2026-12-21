@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type MouseEvent } from 'react';
 import type { Booking } from '../../domain/booking';
 import { getFreeSlots, type FreeSlot } from '../../domain/free-slots';
 import { toDateString } from '../../domain/time';
@@ -6,55 +6,73 @@ import { Button } from '../shared/Button';
 import { editButtonId } from './BookingBlock';
 import { BookingFormDialog, type FormTarget } from './BookingFormDialog';
 import { DateNavigation } from './DateNavigation';
+import { DeleteDialog } from './DeleteDialog';
 import { DayTimeline, TimelineSkeleton } from './DayTimeline';
-import { getErrorMessage } from './error-messages';
+import { apiErrorMessages, getErrorMessage } from './error-messages';
+import { findSlotButton } from './FreeSlotBlock';
 import { formatFullDate, formatShortDate, formatTimeRange } from './format';
 import { useBookings } from './queries';
-import { SavedMessage } from './SavedMessage';
+import { ResultMessage } from './ResultMessage';
 import { useNow } from './use-now';
 import { useSelectedDate } from './use-selected-date';
+
+type OpenDialog = FormTarget | { mode: 'delete'; booking: Booking };
 
 export function BookingPage() {
   const now = useNow();
   const today = toDateString(now);
   const [date, selectDate] = useSelectedDate(today);
-  const [formTarget, setFormTarget] = useState<FormTarget>();
+  const [dialog, setDialog] = useState<OpenDialog>();
   const [message, setMessage] = useState<string>();
   const hideMessage = useCallback(() => setMessage(undefined), []);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const openerRef = useRef<Element>(null);
-  const savedRef = useRef<{ booking: Booking; message: string }>(undefined);
+  /** The last pressed button. Safari does not focus buttons on click, so activeElement is not enough. */
+  const openerRef = useRef<HTMLButtonElement>(null);
+  /** What the dialog was about and how it ended. Used once the dialog is gone. */
+  const resultRef = useRef<{ booking?: Booking; message?: string }>({});
 
-  function openForm(target: FormTarget) {
-    openerRef.current = document.activeElement;
-    savedRef.current = undefined;
+  function openDialog(next: OpenDialog) {
+    resultRef.current = next.mode === 'create' ? {} : { booking: next.booking };
     setMessage(undefined);
-    setFormTarget(target);
+    setDialog(next);
+  }
+
+  function rememberPressedButton(event: MouseEvent) {
+    openerRef.current = event.target instanceof Element ? event.target.closest('button') : null;
+  }
+
+  function closeDialog() {
+    setDialog(undefined);
+  }
+
+  function finish(booking: Booking, message: string) {
+    resultRef.current = { booking, message };
+    closeDialog();
   }
 
   function handleSaved(booking: Booking) {
-    const action = formTarget?.mode === 'edit' ? 'изменено' : 'создано';
-    const when = `${formatShortDate(booking.date)}, ${formatTimeRange(booking)}`;
-    savedRef.current = { booking, message: `Бронирование ${action}: ${when}` };
-    setFormTarget(undefined);
+    const action = dialog?.mode === 'edit' ? 'изменено' : 'создано';
+    finish(booking, `Бронирование ${action}: ${formatWhen(booking)}`);
     selectDate(booking.date);
   }
 
-  function handleFormClosed() {
-    const saved = savedRef.current;
+  function handleDialogClosed() {
+    const { booking, message: result } = resultRef.current;
     // Screen readers ignore the page while the dialog is open, so the message waits.
-    setMessage(saved?.message);
+    setMessage(result);
 
-    // A free slot disappears once it is booked, so its new booking takes the focus.
-    // The heading is the last resort, for example while another day is loading.
-    const opener = openerRef.current;
-    if (opener instanceof HTMLElement && opener.isConnected) {
-      opener.focus();
-    } else {
-      const editButton = saved && document.getElementById(editButtonId(saved.booking.id));
-      (editButton ?? headingRef.current)?.focus();
+    if (openerRef.current?.isConnected) {
+      openerRef.current.focus();
+      return;
     }
+    // The pressed button is gone: its slot is booked now, or its booking is deleted.
+    // Move to the booking itself, then to the free time in its place. The heading is
+    // the last resort, for example while another day is loading.
+    const nearby =
+      booking &&
+      (document.getElementById(editButtonId(booking.id)) ?? findSlotButton(booking.start));
+    (nearby ?? headingRef.current)?.focus();
   }
 
   return (
@@ -62,7 +80,7 @@ export function BookingPage() {
       <header>
         <h1 className="font-medium text-muted">Бронирование переговорной</h1>
       </header>
-      <main>
+      <main onClickCapture={rememberPressedButton}>
         <h2
           ref={headingRef}
           tabIndex={-1}
@@ -71,36 +89,51 @@ export function BookingPage() {
         >
           {formatFullDate(date)}
         </h2>
-        <DayView date={date} now={now} onSelectDate={selectDate} onOpenForm={openForm} />
+        <DayView date={date} now={now} onSelectDate={selectDate} onOpenDialog={openDialog} />
       </main>
-      <SavedMessage message={message} onExpire={hideMessage} />
-      {formTarget && (
+      <ResultMessage message={message} onExpire={hideMessage} />
+      {dialog?.mode === 'delete' && (
+        <DeleteDialog
+          booking={dialog.booking}
+          onDeleted={() =>
+            finish(dialog.booking, `Бронирование удалено: ${formatWhen(dialog.booking)}`)
+          }
+          onAlreadyDeleted={() => finish(dialog.booking, apiErrorMessages.NOT_FOUND)}
+          onClose={closeDialog}
+          onClosed={handleDialogClosed}
+        />
+      )}
+      {dialog && dialog.mode !== 'delete' && (
         <BookingFormDialog
-          target={formTarget}
+          target={dialog}
           now={now}
           onSaved={handleSaved}
-          onClose={() => setFormTarget(undefined)}
-          onClosed={handleFormClosed}
+          onClose={closeDialog}
+          onClosed={handleDialogClosed}
         />
       )}
     </div>
   );
 }
 
+function formatWhen(booking: Booking): string {
+  return `${formatShortDate(booking.date)}, ${formatTimeRange(booking)}`;
+}
+
 interface DayViewProps {
   date: string;
   now: Date;
   onSelectDate: (date: string) => void;
-  onOpenForm: (target: FormTarget) => void;
+  onOpenDialog: (dialog: OpenDialog) => void;
 }
 
-function DayView({ date, now, onSelectDate, onOpenForm }: DayViewProps) {
+function DayView({ date, now, onSelectDate, onOpenDialog }: DayViewProps) {
   const { data: bookings, error, isFetching, refetch } = useBookings(date);
   const today = toDateString(now);
   const slots = bookings ? getFreeSlots(date, bookings, now) : [];
   const summary = bookings && getDaySummary(date, bookings, slots, today);
 
-  const openCreateForm = (start: string) => onOpenForm({ mode: 'create', date, start });
+  const openCreateForm = (start: string) => onOpenDialog({ mode: 'create', date, start });
 
   return (
     <>
@@ -151,7 +184,8 @@ function DayView({ date, now, onSelectDate, onOpenForm }: DayViewProps) {
           slots={slots}
           now={now}
           onSelectSlot={(slot) => openCreateForm(slot.start)}
-          onEdit={(booking) => onOpenForm({ mode: 'edit', booking })}
+          onEdit={(booking) => onOpenDialog({ mode: 'edit', booking })}
+          onDelete={(booking) => onOpenDialog({ mode: 'delete', booking })}
         />
       )}
     </>

@@ -8,6 +8,8 @@ import type { ValidationContext } from '../../domain/rules';
 import { fitEnd, getEndOptions, getStartOptions } from '../../domain/time-options';
 import { isValidDate, isValidTime, toDateString, toMinutes } from '../../domain/time';
 import { Button } from '../shared/Button';
+import { dialogClass, overlayClass } from '../shared/dialog';
+import { ErrorMessage } from '../shared/ErrorMessage';
 import { controlClass, errorProps, Field } from '../shared/Field';
 import { createBookingFormSchema, toBookingInput, type BookingFormValues } from './booking-form-schema';
 import { BusyTimes } from './BusyTimes';
@@ -138,7 +140,7 @@ export function BookingFormDialog({ target, now, onSaved, onClose, onClosed }: B
   return (
     <Dialog.Root open onOpenChange={(open) => !open && close()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-20 bg-ink/50" />
+        <Dialog.Overlay className={overlayClass} />
         <Dialog.Content
           aria-describedby={undefined}
           onInteractOutside={(event) => event.preventDefault()}
@@ -146,7 +148,7 @@ export function BookingFormDialog({ target, now, onSaved, onClose, onClosed }: B
             event.preventDefault();
             onClosed();
           }}
-          className="fixed inset-x-3 top-1/2 z-30 mx-auto max-h-[calc(100dvh-1.5rem)] max-w-md -translate-y-1/2 overflow-y-auto rounded-lg bg-white p-5 shadow-xl sm:p-6"
+          className={dialogClass}
         >
           <Dialog.Title className="mb-4 text-xl font-semibold">
             {editing ? 'Изменить бронирование' : 'Новое бронирование'}
@@ -214,13 +216,8 @@ export function BookingFormDialog({ target, now, onSaved, onClose, onClosed }: B
               />
             </Field>
 
-            {formError && (
-              <p
-                role="alert"
-                className="col-span-2 rounded-md border-l-4 border-danger bg-danger-soft px-3 py-2"
-              >
-                {formError.message}
-              </p>
+            {formError?.message && (
+              <ErrorMessage className="col-span-2">{formError.message}</ErrorMessage>
             )}
 
             <div className="col-span-2 mt-1 flex flex-wrap justify-end gap-3">

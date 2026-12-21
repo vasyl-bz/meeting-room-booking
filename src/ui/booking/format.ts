@@ -1,3 +1,4 @@
+import type { Booking } from '../../domain/booking';
 import { parseDate } from '../../domain/time';
 
 const fullDateFormat = new Intl.DateTimeFormat('ru-RU', {
@@ -18,6 +19,10 @@ export function formatFullDate(date: string): string {
 /** For example, "11 марта" */
 export function formatShortDate(date: string): string {
   return shortDateFormat.format(parseDate(date));
+}
+
+export function getTitle(booking: Booking): string {
+  return booking.title ?? 'Без названия';
 }
 
 export function formatTimeRange({ start, end }: { start: string; end: string }): string {

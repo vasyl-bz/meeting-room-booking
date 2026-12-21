@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { createBooking, listBookings, updateBooking } from '../../api/bookings';
+import { createBooking, deleteBooking, listBookings, updateBooking } from '../../api/bookings';
 import { ApiError } from '../../api/errors';
 import type { Booking, BookingInput } from '../../domain/booking';
 
@@ -55,6 +55,31 @@ export function useSaveBooking() {
       }
     },
   });
+}
+
+export function useDeleteBooking() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id }: Booking) => deleteBooking(id),
+    onSuccess: (_, { id }) => showDeleted(queryClient, id),
+    onError: (error, { id }) => {
+      if (error instanceof ApiError && error.code === 'NOT_FOUND') {
+        showDeleted(queryClient, id);
+      }
+    },
+    // After an error too: the schedule may be outdated, or only the answer was lost.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ALL_BOOKINGS });
+    },
+  });
+}
+
+/** Removes the booking from the loaded days, so that it disappears at once. */
+function showDeleted(queryClient: QueryClient, id: string): void {
+  queryClient.setQueriesData<Booking[]>({ queryKey: ALL_BOOKINGS }, (bookings) =>
+    bookings?.filter((booking) => booking.id !== id),
+  );
 }
 
 /** Puts the saved booking into the loaded days, so that it appears at once. */

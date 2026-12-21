@@ -1,10 +1,9 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestServer } from '../../mocks/test-server';
-import { App } from '../App';
-import { createQueryClient } from '../query-client';
+import { renderApp } from '../test-render';
 
 // Tuesday. The seed bookings are placed relative to this day.
 const NOW = new Date(2026, 2, 10, 12, 0);
@@ -38,14 +37,6 @@ afterAll(() => server.close());
 
 const count = (method: string) => requests.filter((value) => value === method).length;
 
-function renderPage(date: string) {
-  window.history.replaceState(null, '', `/?date=${date}`);
-  const queryClient = createQueryClient();
-  const defaults = queryClient.getDefaultOptions();
-  queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retryDelay: 0 } });
-  render(<App queryClient={queryClient} />);
-}
-
 /** Lets a test skip the timeout, while short waits keep working. */
 function fakeTimeouts() {
   vi.useFakeTimers({
@@ -56,7 +47,7 @@ function fakeTimeouts() {
 }
 
 async function openDay(date: string) {
-  renderPage(date);
+  renderApp(`?date=${date}`);
   await screen.findByRole('list', { name: 'Расписание' });
   return userEvent.setup();
 }
@@ -182,7 +173,7 @@ describe('saving', () => {
 
     await expectClosed();
     expect(within(await findSchedule()).getByText('Созвон')).toBeInTheDocument();
-    expect(await screen.findByRole('status', { name: 'Результат сохранения' })).toHaveTextContent(
+    expect(await screen.findByRole('status', { name: 'Результат действия' })).toHaveTextContent(
       'Бронирование создано: 11 марта, 13:00–14:00',
     );
     // The slot is gone, so the new booking takes the focus.
@@ -414,7 +405,7 @@ describe('server that does not answer', () => {
   it('stops loading the schedule after 15 seconds without another try', async () => {
     server.use(http.get(API_URL, () => new Promise<never>(() => undefined)));
     fakeTimeouts();
-    renderPage(EMPTY_DAY);
+    renderApp(`?date=${EMPTY_DAY}`);
     await waitFor(() => expect(count('GET')).toBe(1));
     await act(() => vi.advanceTimersByTimeAsync(15_000));
 
@@ -488,6 +479,16 @@ describe('closing', () => {
     const user = await openDay(TOMORROW);
     await user.click(slot('12:30–13:00'));
     await user.keyboard('{Escape}');
+
+    await expectClosed();
+    await waitFor(() => expect(slot('12:30–13:00')).toHaveFocus());
+  });
+
+  it('returns the focus even if the browser does not focus buttons on click', async () => {
+    await openDay(TOMORROW);
+    // Unlike userEvent, fireEvent does not move the focus. Safari behaves this way.
+    fireEvent.click(slot('12:30–13:00'));
+    fireEvent.keyDown(dialog(), { key: 'Escape' });
 
     await expectClosed();
     await waitFor(() => expect(slot('12:30–13:00')).toHaveFocus());

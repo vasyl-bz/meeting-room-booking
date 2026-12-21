@@ -1,12 +1,13 @@
 import type { ComponentProps } from 'react';
 
 interface ButtonProps extends ComponentProps<'button'> {
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'danger';
 }
 
 const variants = {
   primary:
     'border-accent bg-accent text-white hover:bg-ink aria-disabled:bg-muted disabled:border-line disabled:bg-surface disabled:text-muted',
+  danger: 'border-danger bg-danger text-white hover:bg-ink aria-disabled:bg-muted',
   secondary:
     'border-muted/60 bg-white hover:border-accent hover:text-accent disabled:border-line disabled:text-muted',
 };
