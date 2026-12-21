@@ -26,7 +26,7 @@ export default defineConfig({
           // The first form test also loads the dialog, which is slow on a busy computer.
           testTimeout: 15_000,
           include: ['src/**/*.test.{ts,tsx}'],
-          exclude: ['src/{domain,api,mocks}/**'],
+          exclude: ['src/{domain,api,mocks}/**/*.test.ts'],
           setupFiles: ['./src/test-setup.ts'],
         },
       },

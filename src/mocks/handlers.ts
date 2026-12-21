@@ -40,10 +40,10 @@ export function createHandlers({ store, failures, now, delayMs }: MockServerOpti
       return conflictError();
     }
 
-    if (failures.conflictOnNextSave) {
+    if (failures.get().conflictOnNextSave) {
       const competing = findCompetingSlot(input, store.all(), now());
       if (competing) {
-        failures.conflictOnNextSave = false;
+        failures.set({ conflictOnNextSave: false });
         store.add({
           ...competing,
           id: crypto.randomUUID(),
@@ -83,8 +83,11 @@ export function createHandlers({ store, failures, now, delayMs }: MockServerOpti
 
   return [
     http.get(COLLECTION, async ({ request }) => {
-      await wait();
-      if (failures.loadingError) {
+      // The app tries twice before it shows the error, so do not slow it down further.
+      if (!failures.get().loadingError) {
+        await wait();
+      }
+      if (failures.get().loadingError) {
         return errorResponse(500, { code: 'SERVER_ERROR', message: 'Simulated failure' });
       }
       const date = new URL(request.url).searchParams.get('date') ?? '';

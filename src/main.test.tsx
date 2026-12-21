@@ -9,12 +9,17 @@ vi.mock('./mocks/browser', () => {
   return { startMockServer: mocks.start };
 });
 
+vi.mock('./mocks/DemoPanel', () => {
+  mocks.loaded();
+  return { DemoPanel: () => <aside /> };
+});
+
 vi.mock('./ui/App', () => ({ App: () => <main /> }));
 
 beforeEach(() => {
   vi.resetModules();
   mocks.loaded.mockReset();
-  mocks.start.mockReset().mockResolvedValue(undefined);
+  mocks.start.mockReset().mockResolvedValue({ store: {}, failures: {} });
   document.body.innerHTML = '<div id="root"></div>';
 });
 
@@ -32,17 +37,19 @@ it('does not load any mock code when a real API is used', async () => {
 
   await expectAppOpen();
   expect(mocks.loaded).not.toHaveBeenCalled();
+  expect(screen.queryByRole('complementary')).toBeNull();
 });
 
-it('starts the mock server when it is enabled', async () => {
+it('starts the mock server with its demo panel when it is enabled', async () => {
   vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
   await openApp();
 
   await expectAppOpen();
   expect(mocks.start).toHaveBeenCalledOnce();
+  expect(screen.getByRole('complementary')).toBeInTheDocument();
 });
 
-it('opens even if the service worker fails to start', async () => {
+it('opens without the panel if the service worker fails to start', async () => {
   vi.stubEnv('VITE_ENABLE_MOCKS', 'true');
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mocks.start.mockRejectedValue(new Error('Service workers are blocked'));
@@ -50,6 +57,7 @@ it('opens even if the service worker fails to start', async () => {
 
   await expectAppOpen();
   expect(logged).toHaveBeenCalled();
+  expect(screen.queryByRole('complementary')).toBeNull();
 });
 
 it('opens even if the service worker never responds', async () => {

@@ -19,7 +19,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
   setNow(NOW);
   store.reset();
-  Object.assign(failures, { conflictOnNextSave: false, loadingError: false });
+  failures.reset();
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
@@ -183,16 +183,16 @@ describe('order of checks', () => {
 
 describe('failure switches', () => {
   it('loading error lasts until it is turned off', async () => {
-    failures.loadingError = true;
+    failures.set({ loadingError: true });
     expect((await send('GET', `?date=${TOMORROW}`)).status).toBe(500);
     expect((await send('GET', `?date=${TOMORROW}`)).status).toBe(500);
 
-    failures.loadingError = false;
+    failures.set({ loadingError: false });
     expect((await send('GET', `?date=${TOMORROW}`)).status).toBe(200);
   });
 
   it('conflict adds a booking of another user and works once', async () => {
-    failures.conflictOnNextSave = true;
+    failures.set({ conflictOnNextSave: true });
 
     expect((await create('10:00', '11:00')).status).toBe(409);
     expect((await send('GET', `?date=${EMPTY_DAY}`)).body).toMatchObject([
@@ -202,7 +202,7 @@ describe('failure switches', () => {
   });
 
   it('conflict never overlaps the booking being edited', async () => {
-    failures.conflictOnNextSave = true;
+    failures.set({ conflictOnNextSave: true });
 
     // Own booking 11:45-12:30 grows to 13:00; only 12:30-13:00 can be taken.
     expect((await send('PATCH', `/${OWN_NEXT}`, { end: '13:00' })).status).toBe(409);
@@ -212,9 +212,9 @@ describe('failure switches', () => {
   });
 
   it('conflict waits when no time can be taken', async () => {
-    failures.conflictOnNextSave = true;
+    failures.set({ conflictOnNextSave: true });
 
     expect((await send('PATCH', `/${OWN}`, { title: 'Новое название' })).status).toBe(200);
-    expect(failures.conflictOnNextSave).toBe(true);
+    expect(failures.get().conflictOnNextSave).toBe(true);
   });
 });

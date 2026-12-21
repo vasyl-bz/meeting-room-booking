@@ -22,7 +22,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
   setNow(NOW);
   store.reset();
-  failures.loadingError = false;
+  failures.set({ loadingError: false });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -260,14 +260,14 @@ describe('states of the day', () => {
   });
 
   it('shows an error and loads again on request', async () => {
-    failures.loadingError = true;
+    failures.set({ loadingError: true });
     const { user } = openDay(TOMORROW);
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Сервер временно недоступен. Попробуйте ещё раз.');
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
 
-    failures.loadingError = false;
+    failures.set({ loadingError: false });
     await user.click(screen.getByRole('button', { name: 'Повторить' }));
     expect(await findItem('Планирование спринта')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

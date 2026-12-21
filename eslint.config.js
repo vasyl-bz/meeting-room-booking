@@ -89,6 +89,14 @@ export default defineConfig([
     }),
   },
   {
+    // The demo panel looks like the app, so it may use the shared elements and nothing else.
+    files: ['src/mocks/DemoPanel.tsx'],
+    rules: forbidImports(noConfig, {
+      regex: '(^|/)(api|ui/(?!shared/)|ui$)',
+      message: 'The demo panel may use only the mock server and ui/shared.',
+    }),
+  },
+  {
     files: ['src/main.tsx'],
     rules: { ...forbidImports(noMocks), 'no-restricted-syntax': 'off' },
   },

@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
   setNow(NOW);
   store.reset();
-  Object.assign(failures, { conflictOnNextSave: false, loadingError: false });
+  failures.reset();
   requests.length = 0;
 });
 afterEach(() => {
@@ -286,7 +286,7 @@ describe('field errors', () => {
 
 describe('409 conflict', () => {
   it('keeps the input, refreshes the times and allows another try', async () => {
-    failures.conflictOnNextSave = true;
+    failures.set({ conflictOnNextSave: true });
     const user = await openDay(EMPTY_DAY);
     await user.click(slot('10:00–10:30'));
     await user.type(field('Название (необязательно)'), 'Созвон');
@@ -313,7 +313,7 @@ describe('409 conflict', () => {
   });
 
   it('works the same way for an edit', async () => {
-    failures.conflictOnNextSave = true;
+    failures.set({ conflictOnNextSave: true });
     const user = await openDay(TOMORROW);
     await user.click(editButton('Планирование спринта'));
     fireEvent.change(field('Дата'), { target: { value: EMPTY_DAY } });
@@ -332,13 +332,13 @@ describe('409 conflict when the schedule cannot be refreshed', () => {
     'Это время только что заняли. Не удалось обновить расписание, выберите другое время или попробуйте ещё раз.';
 
   it('says so, keeps the input and allows another try', async () => {
-    failures.conflictOnNextSave = true;
+    failures.set({ conflictOnNextSave: true });
     const user = await openDay(EMPTY_DAY);
     await user.click(slot('10:00–10:30'));
     await user.type(field('Название (необязательно)'), 'Созвон');
     await waitFor(() => expect(count('GET')).toBe(2));
 
-    failures.loadingError = true;
+    failures.set({ loadingError: true });
     await user.click(submitButton());
 
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent(message);
@@ -346,7 +346,7 @@ describe('409 conflict when the schedule cannot be refreshed', () => {
     expect(field('Начало')).toHaveFocus();
 
     // The connection is back: the same time is still taken, another one works.
-    failures.loadingError = false;
+    failures.set({ loadingError: false });
     await user.click(submitButton());
     await waitFor(() =>
       expect(within(dialog()).getByRole('alert')).toHaveTextContent('Расписание обновлено'),
@@ -357,7 +357,7 @@ describe('409 conflict when the schedule cannot be refreshed', () => {
   });
 
   it('appears after the timeout if the refresh hangs', async () => {
-    failures.conflictOnNextSave = true;
+    failures.set({ conflictOnNextSave: true });
     const user = await openDay(EMPTY_DAY);
     await user.click(slot('10:00–10:30'));
     await waitFor(() => expect(count('GET')).toBe(2));
