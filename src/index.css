@@ -1,1 +1,33 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  --color-ink: #1b2a33;
+  --color-muted: #52636e;
+  --color-line: #d5dde1;
+  --color-surface: #f3f6f7;
+  --color-accent: #0b6b5d;
+  --color-accent-soft: #e1f1ed;
+}
+
+@layer base {
+  body {
+    background: white;
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Marks other people's bookings with a pattern, so that color is not the only sign. */
+@utility hatched {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    rgb(82 99 110 / 0.08) 6px 8px
+  );
+}

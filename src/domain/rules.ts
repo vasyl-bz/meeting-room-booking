@@ -104,6 +104,12 @@ export function isPast(slot: Pick<BookingInput, 'date' | 'start'>, now: Date): b
   return slot.date < today || (slot.date === today && slot.start < toTimeString(now));
 }
 
+/** True once the booking is over; until then a booking that has started is in progress. */
+export function hasEnded(slot: Pick<BookingInput, 'date' | 'end'>, now: Date): boolean {
+  const today = toDateString(now);
+  return slot.date < today || (slot.date === today && slot.end <= toTimeString(now));
+}
+
 /** A booking without the canEdit field counts as the user's own. */
 export function isOwn(booking: Booking): boolean {
   return booking.canEdit !== false;

@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from '../../api/errors';
+import { ApiError, type ApiErrorCode } from '../../api/errors';
 import type { ViolationCode } from '../../domain/rules';
 
 /** Failed requests. */
@@ -12,6 +12,10 @@ export const apiErrorMessages: Record<ApiErrorCode, string> = {
   NETWORK: 'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.',
   INVALID_RESPONSE: 'Сервер вернул неожиданный ответ. Попробуйте позже.',
 };
+
+export function getErrorMessage(error: unknown): string {
+  return apiErrorMessages[error instanceof ApiError ? error.code : 'SERVER_ERROR'];
+}
 
 /** Broken business rules, shown next to a form field. */
 export const violationMessages: Record<ViolationCode, string> = {

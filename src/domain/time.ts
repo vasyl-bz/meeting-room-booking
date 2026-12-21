@@ -41,7 +41,8 @@ export function addDays(date: string, days: number): string {
   return toDateString(result);
 }
 
-function parseDate(value: string): Date {
+/** Local midnight of the given date. */
+export function parseDate(value: string): Date {
   const match = DATE_PATTERN.exec(value);
   if (!match) {
     throw new RangeError(`Invalid date: ${value}`);

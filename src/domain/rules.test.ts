@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Booking, BookingInput } from './booking';
 import {
   findConflict,
+  hasEnded,
   isEditable,
   isOwn,
   isPast,
@@ -185,6 +186,15 @@ describe('past and editable bookings', () => {
     ['tomorrow', TOMORROW, '09:00', false],
   ])('%s (%s %s): past is %s', (_, date, start, expected) => {
     expect(isPast({ date, start }, NOW)).toBe(expected);
+  });
+
+  it.each([
+    ['ends next minute', TODAY, '12:01', false],
+    ['ends this minute', TODAY, '12:00', true],
+    ['yesterday', YESTERDAY, '18:00', true],
+    ['tomorrow', TOMORROW, '10:00', false],
+  ])('%s (%s %s): has ended is %s', (_, date, end, expected) => {
+    expect(hasEnded({ date, end }, NOW)).toBe(expected);
   });
 
   it.each([

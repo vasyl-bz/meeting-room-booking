@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { mocksEnabled } from './config';
 import './index.css';
 import { App } from './ui/App';
+import { createQueryClient } from './ui/query-client';
 
 const MOCK_START_TIMEOUT_MS = 5000;
 
@@ -30,8 +31,10 @@ if (!container) {
   throw new Error('Root element #root not found');
 }
 
+const queryClient = createQueryClient();
+
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <App queryClient={queryClient} />
   </StrictMode>,
 );

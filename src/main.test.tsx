@@ -9,6 +9,8 @@ vi.mock('./mocks/browser', () => {
   return { startMockServer: mocks.start };
 });
 
+vi.mock('./ui/App', () => ({ App: () => <main /> }));
+
 beforeEach(() => {
   vi.resetModules();
   mocks.loaded.mockReset();
