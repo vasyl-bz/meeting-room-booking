@@ -93,6 +93,10 @@ export default defineConfig([
     rules: { ...forbidImports(noMocks), 'no-restricted-syntax': 'off' },
   },
   {
+    files: TESTS,
+    rules: { 'no-restricted-globals': 'off', 'no-restricted-syntax': 'off' },
+  },
+  {
     files: ['src/api/client.ts'],
     rules: { 'no-restricted-globals': 'off' },
   },

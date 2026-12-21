@@ -6,14 +6,16 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   test: {
     restoreMocks: true,
+    unstubEnvs: true,
+    env: { VITE_API_BASE_URL: 'http://api.test', VITE_ENABLE_MOCKS: 'false' },
     projects: [
       {
-        // Pure functions: no DOM, so these tests start quickly.
+        // No DOM needed, so these tests start quickly.
         extends: true,
         test: {
-          name: 'domain',
+          name: 'logic',
           environment: 'node',
-          include: ['src/domain/**/*.test.ts'],
+          include: ['src/{domain,api,mocks}/**/*.test.ts'],
         },
       },
       {
@@ -22,7 +24,7 @@ export default defineConfig({
           name: 'app',
           environment: 'jsdom',
           include: ['src/**/*.test.{ts,tsx}'],
-          exclude: ['src/domain/**'],
+          exclude: ['src/{domain,api,mocks}/**'],
           setupFiles: ['./src/test-setup.ts'],
         },
       },
