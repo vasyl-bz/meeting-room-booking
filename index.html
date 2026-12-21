@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Applies the saved theme before the first paint. The key is also in use-theme.ts.
+      try {
+        const theme = localStorage.getItem('meeting-room-booking:theme');
+        if (theme === 'light' || theme === 'dark') {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch {
+        // Site data is blocked: follow the system.
+      }
+    </script>
     <title>Бронирование переговорной</title>
   </head>
   <body>

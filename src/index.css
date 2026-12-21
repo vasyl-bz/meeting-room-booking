@@ -1,35 +1,194 @@
 @import "tailwindcss";
+@import "@fontsource-variable/onest";
 
+/*
+ * All colors, sizes and radii of the interface. Each color is a light and dark pair:
+ * peach paper with plum by day, blue-violet twilight with peach light in the evening.
+ */
 @theme {
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
-  --color-ink: #1b2a33;
-  --color-muted: #52636e;
-  --color-line: #d5dde1;
-  --color-surface: #f3f6f7;
-  --color-accent: #0b6b5d;
-  --color-accent-soft: #e1f1ed;
-  --color-danger: #a92222;
-  --color-danger-soft: #fcebea;
+  --color-*: initial;
+
+  --color-page: light-dark(#fdf6f1, #2b2d42);
+  --color-surface: light-dark(#fffcfa, #35374f); /* fields, dialogs and lists */
+  --color-overlay: light-dark(rgb(46 40 56 / 0.4), rgb(18 19 32 / 0.6));
+
+  --color-ink: light-dark(#2e2838, #f1ecf1);
+  --color-muted: light-dark(#6a6174, #bab6ca);
+  --color-line: light-dark(#ecdfd7, #40435e); /* decorative lines */
+  --color-edge: light-dark(#8f8496, #918eab); /* borders of controls */
+
+  --color-accent: light-dark(#54447f, #f3c0a2);
+  --color-accent-hover: light-dark(#413366, #f9d6c1);
+  --color-on-accent: light-dark(#fffcfa, #3a2a2c);
+  /* Hover of free time, days, options and secondary buttons. */
+  --color-tint: color-mix(in srgb, var(--color-accent) 10%, transparent);
+
+  --color-own: light-dark(#e3dbf3, #66535c);
+  --color-on-own: light-dark(#35285a, #ffe9dc);
+  --color-other: light-dark(#f6dcc8, #46506b);
+  --color-on-other: light-dark(#4a2f20, #e9eef8);
+  --color-past: light-dark(#f3e8e1, #363950);
+  --color-elapsed: light-dark(#f9f0ea, #2f3148); /* past time without bookings */
+
+  --color-danger: light-dark(#a3263a, #ffb0b8);
+  --color-danger-hover: light-dark(#7f1a2b, #ffcdd2);
+  --color-danger-soft: light-dark(#fbe1e1, #5b3346);
+  --color-on-danger: light-dark(#fffcfa, #45141f);
+
+  --font-sans: "Onest Variable", "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+
+  --spacing-control: 2.75rem; /* 44 px, the smallest comfortable touch target */
+  --spacing-header: 3.5rem;
+  --spacing-ruler: 3rem; /* column with the hour labels */
+  --container-page: 48rem;
+
+  --radius-block: 0.75rem;
+  --radius-control: 0.75rem;
+  --radius-dialog: 1.25rem;
+
+  --default-transition-duration: 150ms;
+}
+
+:root {
+  --hour-height: 104px;
+  --block-gap: 2px;
+
+  color-scheme: light dark;
+}
+
+/* The user's choice. Without it, the system decides. Set in index.html and use-theme.ts. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @layer base {
-  body {
-    background: white;
+  html {
+    background: var(--color-page);
     color: var(--color-ink);
     font-variant-numeric: tabular-nums;
+    accent-color: var(--color-accent);
+    /* Keeps focused elements out from under the sticky header. */
+    scroll-padding-block: calc(var(--spacing-header) + 0.5rem) 0.5rem;
   }
 
   :focus-visible {
     outline: 3px solid var(--color-accent);
     outline-offset: 2px;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0s !important;
+      animation: none !important;
+    }
+  }
 }
 
-/* Marks other people's bookings with a pattern, so that color is not the only sign. */
-@utility hatched {
-  background-image: repeating-linear-gradient(
-    135deg,
-    transparent 0 6px,
-    rgb(82 99 110 / 0.08) 6px 8px
-  );
+/* Devices without hover, where hints must be visible all the time. */
+@custom-variant touch (@media (hover: none));
+
+/*
+ * Places an element on the day scale. --from and --minutes are set on the element:
+ * minutes from the start of the working day, and the duration.
+ */
+@utility timeline-at {
+  top: calc(var(--from) * var(--hour-height) / 60);
+}
+@utility timeline-block {
+  top: calc(var(--from) * var(--hour-height) / 60);
+  height: calc(var(--minutes) * var(--hour-height) / 60 - var(--block-gap));
+}
+
+/* Lists of times. Browsers without customizable selects keep the native list. */
+@layer components {
+  .time-select option {
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+  .time-select option:disabled {
+    color: var(--color-muted);
+  }
+
+  @supports (appearance: base-select) {
+    .time-select,
+    .time-select::picker(select) {
+      appearance: base-select;
+    }
+
+    .time-select {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .time-select::picker-icon {
+      content: "";
+      width: 0.5rem;
+      height: 0.5rem;
+      margin: 0 0.25rem 0.25rem 0;
+      border: solid var(--color-muted);
+      border-width: 0 2px 2px 0;
+      rotate: 45deg;
+    }
+
+    .time-select::picker(select) {
+      max-height: 17rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-edge) transparent;
+      margin-block: 0.25rem;
+      padding: 0.25rem;
+      border: 1px solid var(--color-edge);
+      border-radius: var(--radius-control);
+      background: var(--color-surface);
+      color: var(--color-ink);
+      overscroll-behavior: contain;
+    }
+
+    .time-select option {
+      transition: background-color var(--default-transition-duration);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 2.25rem;
+      cursor: pointer;
+      padding: 0 0.5rem;
+      border-radius: calc(var(--radius-control) - 0.25rem);
+      background: transparent;
+    }
+    @media (pointer: coarse) {
+      .time-select option {
+        min-height: var(--spacing-control);
+      }
+    }
+    .time-select option:enabled:not(:checked):is(:hover, :focus-visible) {
+      background: var(--color-tint);
+      color: var(--color-accent);
+    }
+    .time-select option:focus-visible {
+      outline-offset: -3px;
+    }
+    .time-select option:checked:enabled {
+      background: var(--color-accent);
+      color: var(--color-on-accent);
+      font-weight: 600;
+    }
+    /* Another user has just taken the selected time. */
+    .time-select option:checked:disabled {
+      background: var(--color-line);
+    }
+    .time-select option:disabled {
+      cursor: default;
+      text-decoration: line-through;
+    }
+    .time-select option::checkmark {
+      content: "✓";
+      order: 1;
+      margin-left: auto;
+    }
+  }
 }

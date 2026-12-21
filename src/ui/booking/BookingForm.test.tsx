@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestServer } from '../../mocks/test-server';
-import { renderApp } from '../test-render';
+import { calendar, day, pickDate, renderApp } from '../test-render';
+import { formatNumericDate } from './format';
 
 // Tuesday. The seed bookings are placed relative to this day.
 const NOW = new Date(2026, 2, 10, 12, 0);
@@ -70,7 +71,7 @@ const findSchedule = () => screen.findByRole('list', { name: 'Расписани
 
 function expectValues(title: string, date: string, start: string, end: string) {
   expect(field('Название (необязательно)')).toHaveValue(title);
-  expect(field('Дата')).toHaveValue(date);
+  expect(field('Дата')).toHaveTextContent(formatNumericDate(date));
   expect(field('Начало')).toHaveValue(start);
   expect(field('Окончание')).toHaveValue(end);
 }
@@ -157,7 +158,7 @@ describe('time fields', () => {
     const user = await openDay(TOMORROW);
     await user.click(slot('12:30–13:00'));
 
-    fireEvent.change(field('Дата'), { target: { value: EMPTY_DAY } });
+    await pickDate(user, field('Дата'), EMPTY_DAY);
 
     expect(await within(dialog()).findByText('Нет, весь день свободен')).toBeInTheDocument();
     expect(enabledOptions('Начало')).toHaveLength(35);
@@ -199,7 +200,7 @@ describe('saving', () => {
   it('shows the new day after moving a booking to it', async () => {
     const user = await openDay(TOMORROW);
     await user.click(editButton('Планирование спринта'));
-    fireEvent.change(field('Дата'), { target: { value: EMPTY_DAY } });
+    await pickDate(user, field('Дата'), EMPTY_DAY);
     await user.click(submitButton());
 
     await expectClosed();
@@ -255,7 +256,7 @@ describe('field errors', () => {
     const user = await openDay(TOMORROW);
     await user.click(slot('12:30–13:00'));
     // The same time is taken on the full day.
-    fireEvent.change(field('Дата'), { target: { value: FULL_DAY } });
+    await pickDate(user, field('Дата'), FULL_DAY);
     await within(dialog()).findByText('Занятое время 13 марта');
     await within(dialog()).findByRole('list', { name: 'Занятое время' });
     await user.click(submitButton());
@@ -263,7 +264,7 @@ describe('field errors', () => {
       expect(field('Начало')).toHaveAccessibleDescription('Это время уже занято. Выберите другое.'),
     );
 
-    fireEvent.change(field('Дата'), { target: { value: TOMORROW } });
+    await pickDate(user, field('Дата'), TOMORROW);
     await waitFor(() => expect(field('Начало')).toBeValid());
   });
 
@@ -316,13 +317,13 @@ describe('409 conflict', () => {
     failures.set({ conflictOnNextSave: true });
     const user = await openDay(TOMORROW);
     await user.click(editButton('Планирование спринта'));
-    fireEvent.change(field('Дата'), { target: { value: EMPTY_DAY } });
+    await pickDate(user, field('Дата'), EMPTY_DAY);
     await user.click(submitButton());
 
     expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Это время только что заняли.');
     expectValues('Планирование спринта', EMPTY_DAY, '09:00', '10:00');
 
-    fireEvent.change(field('Дата'), { target: { value: TOMORROW } });
+    await pickDate(user, field('Дата'), TOMORROW);
     expect(within(dialog()).queryByRole('alert')).toBeNull();
   });
 });
@@ -494,6 +495,22 @@ describe('closing', () => {
     await waitFor(() => expect(slot('12:30–13:00')).toHaveFocus());
   });
 
+  it('Escape closes only the list of times while it is open', async () => {
+    const user = await openDay(TOMORROW);
+    await user.click(slot('12:30–13:00'));
+    const start = field('Начало');
+    start.focus();
+
+    // jsdom has no customizable lists, so the open state is simulated.
+    const matches = vi.spyOn(start, 'matches').mockImplementation((query) => query === ':open');
+    await user.keyboard('{Escape}');
+    expect(dialog()).toBeInTheDocument();
+
+    matches.mockRestore();
+    await user.keyboard('{Escape}');
+    await expectClosed();
+  });
+
   it('a click outside keeps the form and its input', async () => {
     const user = await openDay(TOMORROW);
     await user.click(slot('12:30–13:00'));
@@ -514,5 +531,56 @@ describe('closing', () => {
       await user.tab();
       expect(dialog()).toContainElement(document.activeElement as HTMLElement);
     }
+  });
+});
+
+describe('calendar in the form', () => {
+  it('Escape closes only the calendar and returns the focus to its button', async () => {
+    const user = await openDay(TOMORROW);
+    await user.click(slot('13:00–13:30'));
+    const form = screen.getByRole('dialog', { name: 'Новое бронирование' });
+    await user.type(field('Название (необязательно)'), 'Созвон');
+    await user.click(field('Дата'));
+    expect(day(TOMORROW)).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Календарь' })).toBeNull();
+    expect(form).toBeInTheDocument();
+    expect(field('Дата')).toHaveFocus();
+    expectValues('Созвон', TOMORROW, '13:00', '14:00');
+
+    await user.keyboard('{Escape}');
+    await expectClosed();
+  });
+
+  it('does not let the user choose a past day by mouse or keyboard', async () => {
+    const user = await openDay('2026-03-10');
+    await user.click(createButton());
+    const date = field('Дата');
+    await user.click(date);
+    expect(day(YESTERDAY)).toHaveAttribute('aria-disabled', 'true');
+    expect(day('2026-03-10')).toHaveAttribute('aria-disabled', 'false');
+
+    await user.click(day(YESTERDAY));
+    expect(calendar()).toBeInTheDocument();
+
+    day('2026-03-10').focus();
+    await user.keyboard('{ArrowLeft}');
+    expect(day(YESTERDAY)).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(calendar()).toBeInTheDocument();
+    expect(date).toHaveTextContent('10.03.2026');
+  });
+
+  it('a click elsewhere in the form closes only the calendar', async () => {
+    const user = await openDay(TOMORROW);
+    await user.click(slot('13:00–13:30'));
+    await user.click(field('Дата'));
+    const title = screen.getByLabelText('Название (необязательно)');
+    await user.click(title);
+
+    expect(screen.queryByRole('dialog', { name: 'Календарь' })).toBeNull();
+    expect(dialog()).toHaveAccessibleName('Новое бронирование');
+    expect(title).toHaveFocus();
   });
 });

@@ -5,18 +5,17 @@ interface ButtonProps extends ComponentProps<'button'> {
 }
 
 const variants = {
-  primary:
-    'border-accent bg-accent text-white hover:bg-ink aria-disabled:bg-muted disabled:border-line disabled:bg-surface disabled:text-muted',
-  danger: 'border-danger bg-danger text-white hover:bg-ink aria-disabled:bg-muted',
-  secondary:
-    'border-muted/60 bg-white hover:border-accent hover:text-accent disabled:border-line disabled:text-muted',
+  primary: 'bg-accent text-on-accent hover:bg-accent-hover',
+  danger: 'bg-danger text-on-danger hover:bg-danger-hover',
+  secondary: 'text-ink hover:bg-tint hover:text-accent',
 };
 
+/** Use aria-disabled for a button that is busy: a disabled one would lose the focus. */
 export function Button({ variant = 'secondary', className = '', ...props }: ButtonProps) {
   return (
     <button
       type="button"
-      className={`min-h-11 rounded-md border font-medium disabled:cursor-default ${variants[variant]} ${className}`}
+      className={`min-h-control cursor-pointer rounded-full font-medium transition-colors ${variants[variant]} disabled:cursor-default disabled:bg-line disabled:text-muted aria-disabled:cursor-default aria-disabled:bg-line aria-disabled:text-muted ${className}`}
       {...props}
     />
   );

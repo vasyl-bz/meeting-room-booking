@@ -1,20 +1,22 @@
-import { WORK_DAY_END, WORK_DAY_START } from '../../domain/booking';
+import type { CSSProperties } from 'react';
+import { WORK_DAY_START } from '../../domain/booking';
 import { toMinutes } from '../../domain/time';
 
-/** A 30-minute booking gets 60 px: enough for its time, labels and a two-line title. */
-const PX_PER_MINUTE = 2;
-/** Space between neighbouring blocks. */
-const GAP_PX = 2;
-
-const dayStart = toMinutes(WORK_DAY_START);
-
-export const TIMELINE_HEIGHT = (toMinutes(WORK_DAY_END) - dayStart) * PX_PER_MINUTE;
-
-export function offsetOf(time: string): number {
-  return (toMinutes(time) - dayStart) * PX_PER_MINUTE;
+interface TimeRange {
+  start: string;
+  end: string;
 }
 
-export function blockStyle({ start, end }: { start: string; end: string }) {
-  const top = offsetOf(start);
-  return { top, height: offsetOf(end) - top - GAP_PX };
+/** Position of a time for the timeline-at class. The hour height is set in index.css. */
+export function positionOf(time: string): CSSProperties {
+  return { '--from': toMinutes(time) - toMinutes(WORK_DAY_START) } as CSSProperties;
+}
+
+/** Position and duration for the timeline-block class. */
+export function rangeOf(range: TimeRange): CSSProperties {
+  return { ...positionOf(range.start), '--minutes': getDuration(range) } as CSSProperties;
+}
+
+export function getDuration({ start, end }: TimeRange): number {
+  return toMinutes(end) - toMinutes(start);
 }

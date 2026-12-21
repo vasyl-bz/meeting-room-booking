@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
+/** Look of text fields, date buttons and lists. */
 export const controlClass =
-  'min-h-11 w-full min-w-0 rounded-md border border-muted/60 bg-white px-3 hover:border-accent aria-invalid:border-2 aria-invalid:border-danger';
+  'min-h-control min-w-0 rounded-control border border-edge bg-surface px-3 transition-colors hover:border-accent disabled:border-line disabled:text-muted aria-invalid:border-2 aria-invalid:border-danger';
 
 interface FieldProps {
   id: string;

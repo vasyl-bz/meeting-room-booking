@@ -10,7 +10,7 @@ interface BusyTimesProps {
 
 export function BusyTimes({ date, bookings, failed }: BusyTimesProps) {
   return (
-    <div className="col-span-2 rounded-md bg-surface px-3 py-2 text-sm">
+    <div className="col-span-2 rounded-control bg-page px-3 py-2.5 text-sm">
       <p className="font-medium">Занятое время {formatShortDate(date)}</p>
       {bookings ? (
         <BusyList bookings={bookings} />

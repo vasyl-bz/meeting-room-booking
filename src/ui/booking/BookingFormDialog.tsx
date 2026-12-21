@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useId, useRef } from 'react';
-import { useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { ApiError } from '../../api/errors';
 import type { Booking } from '../../domain/booking';
 import type { ValidationContext } from '../../domain/rules';
@@ -13,6 +13,7 @@ import { ErrorMessage } from '../shared/ErrorMessage';
 import { controlClass, errorProps, Field } from '../shared/Field';
 import { createBookingFormSchema, toBookingInput, type BookingFormValues } from './booking-form-schema';
 import { BusyTimes } from './BusyTimes';
+import { DatePicker } from './DatePicker';
 import {
   conflictNotRefreshedMessage,
   getErrorMessage,
@@ -169,20 +170,30 @@ export function BookingFormDialog({ target, now, onSaved, onClose, onClosed }: B
                 id={`${id}-title`}
                 type="text"
                 autoComplete="off"
-                className={controlClass}
+                className={`w-full ${controlClass}`}
                 {...errorProps(`${id}-title`, errors.title?.message)}
                 {...form.register('title')}
               />
             </Field>
 
             <Field id={`${id}-date`} label="Дата" error={errors.date?.message} className="col-span-2">
-              <input
-                id={`${id}-date`}
-                type="date"
-                min={today}
-                className={controlClass}
-                {...errorProps(`${id}-date`, errors.date?.message)}
-                {...form.register('date', { onChange: handleTimeChanged })}
+              <Controller
+                name="date"
+                control={form.control}
+                render={({ field }) => (
+                  <DatePicker
+                    ref={field.ref}
+                    id={`${id}-date`}
+                    value={field.value}
+                    today={today}
+                    min={today}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      handleTimeChanged();
+                    }}
+                    {...errorProps(`${id}-date`, errors.date?.message)}
+                  />
+                )}
               />
             </Field>
 

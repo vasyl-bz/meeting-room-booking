@@ -1,10 +1,10 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Booking } from '../../domain/booking';
 import { createTestServer } from '../../mocks/test-server';
-import { renderApp } from '../test-render';
+import { calendar, pickDate, renderApp } from '../test-render';
 
 // Tuesday. The seed bookings are placed relative to this day.
 const NOW = new Date(2026, 2, 10, 12, 0);
@@ -48,7 +48,7 @@ describe('date in the URL', () => {
     openDay(TOMORROW);
 
     expect(heading()).toHaveTextContent('Среда, 11 марта 2026 г.');
-    expect(screen.getByLabelText('Дата')).toHaveValue(TOMORROW);
+    expect(screen.getByRole('button', { name: 'Дата, 11.03.2026' })).toBeInTheDocument();
     expect(await findItem('Планирование спринта')).toBeInTheDocument();
   });
 
@@ -64,7 +64,7 @@ describe('date in the URL', () => {
     },
   );
 
-  it('changes the date with the buttons and the field', async () => {
+  it('changes the date with the buttons and the calendar', async () => {
     const { user } = openDay(TODAY);
 
     await user.click(screen.getByRole('button', { name: 'Следующий день' }));
@@ -74,24 +74,32 @@ describe('date in the URL', () => {
     await user.click(screen.getByRole('button', { name: 'Предыдущий день' }));
     expect(window.location.search).toBe(`?date=${YESTERDAY}`);
 
-    fireEvent.change(screen.getByLabelText('Дата'), { target: { value: FULL_DAY } });
+    await pickDate(user, screen.getByRole('button', { name: /^Дата/ }), FULL_DAY);
     expect(window.location.search).toBe(`?date=${FULL_DAY}`);
 
     await user.click(screen.getByRole('button', { name: 'Сегодня' }));
     expect(window.location.search).toBe(`?date=${TODAY}`);
   });
 
-  it('does not change the date while the year is being typed or the field is empty', () => {
-    openDay(TODAY);
-    const field = screen.getByLabelText('Дата');
+  it('does not change the date until a day is chosen in the calendar', async () => {
+    const { user } = openDay(TODAY);
+    const button = screen.getByRole('button', { name: /^Дата/ });
 
-    fireEvent.change(field, { target: { value: '0202-03-11' } });
-    expect(field).toHaveValue('0202-03-11');
-    fireEvent.change(field, { target: { value: '' } });
+    await user.click(button);
+    await user.click(within(calendar()).getByRole('button', { name: 'Следующий месяц' }));
+    await user.keyboard('{Escape}');
+
     expect(window.location.search).toBe(`?date=${TODAY}`);
+    expect(button).toHaveAccessibleName('Дата, 10.03.2026');
+    expect(button).toHaveFocus();
+  });
 
-    fireEvent.blur(field);
-    expect(field).toHaveValue(TODAY);
+  it('opens a past day from the calendar', async () => {
+    const { user } = openDay(TODAY);
+    await pickDate(user, screen.getByRole('button', { name: /^Дата/ }), YESTERDAY);
+
+    expect(window.location.search).toBe(`?date=${YESTERDAY}`);
+    expect(await screen.findByText(/^Этот день прошёл/)).toBeInTheDocument();
   });
 
   it('follows the browser Back and Forward buttons', async () => {
@@ -119,12 +127,14 @@ describe('timeline', () => {
     ]);
   });
 
-  it('makes height proportional to duration', async () => {
+  it('places bookings by start and duration', async () => {
     openDay(TOMORROW);
 
-    // 2 px per minute minus a 2 px gap between blocks.
-    expect(await findItem('Планирование спринта')).toHaveStyle({ top: '0px', height: '118px' });
-    expect(await findItem('Обсуждение архитектуры')).toHaveStyle({ top: '120px', height: '178px' });
+    // Minutes from 09:00 and the duration. The styles turn them into pixels.
+    const position = ({ style }: HTMLElement) =>
+      ['--from', '--minutes'].map((name) => style.getPropertyValue(name));
+    expect(position(await findItem('Планирование спринта'))).toEqual(['0', '60']);
+    expect(position(await findItem('Обсуждение архитектуры'))).toEqual(['60', '90']);
   });
 
   it('shows free slots as buttons and short gaps as text', async () => {
@@ -288,5 +298,43 @@ describe('states of the day', () => {
     server.resetHandlers();
     await user.click(screen.getByRole('button', { name: 'Повторить' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+});
+
+it('scrolls to the current time only when asked, and offers it for today only', async () => {
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  const { user } = openDay(TODAY);
+  await findTimeline();
+  expect(scroll).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole('button', { name: 'Сейчас 12:00' }));
+  expect(scroll.mock.contexts).toEqual([screen.getByTestId('current-time')]);
+
+  await user.click(screen.getByRole('button', { name: 'Следующий день' }));
+  await findItem('Планирование спринта');
+  expect(screen.queryByRole('button', { name: /^Сейчас/ })).toBeNull();
+});
+
+describe('when no free time is left today', () => {
+  it('offers tomorrow and moves the focus to its heading', async () => {
+    vi.setSystemTime(new Date(2026, 2, 10, 17, 40));
+    const { user } = openDay(TODAY);
+    expect(await screen.findByText('На сегодня свободного времени не осталось.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Показать завтра' }));
+    expect(window.location.search).toBe(`?date=${TOMORROW}`);
+    expect(heading()).toHaveFocus();
+    await findItem('Планирование спринта');
+    expect(screen.queryByRole('button', { name: 'Показать завтра' })).toBeNull();
+  });
+
+  it.each([
+    ['today with free time', TODAY],
+    ['another full day', FULL_DAY],
+  ])('does not offer it for %s', async (_, date) => {
+    openDay(date);
+    await findTimeline();
+    expect(screen.queryByRole('button', { name: 'Показать завтра' })).toBeNull();
   });
 });

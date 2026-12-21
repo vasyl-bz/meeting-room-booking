@@ -18,13 +18,11 @@ export function ResultMessage({ message, onExpire }: ResultMessageProps) {
   }, [message, onExpire]);
 
   return (
-    <div
-      role="status"
-      aria-label="Результат действия"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-10 flex justify-center"
-    >
+    <div role="status" aria-label="Результат действия">
       {message && (
-        <p className="rounded-md bg-ink px-4 py-3 font-medium text-white shadow-lg">{message}</p>
+        <p className="w-fit rounded-control bg-own px-3 py-1.5 text-sm leading-tight font-medium text-on-own">
+          {message}
+        </p>
       )}
     </div>
   );

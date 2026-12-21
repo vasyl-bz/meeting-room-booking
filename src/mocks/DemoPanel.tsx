@@ -2,6 +2,7 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../ui/shared/Button';
 import { dialogClass, overlayClass } from '../ui/shared/dialog';
+import { Switch } from '../ui/shared/Switch';
 import type { FailureSwitches } from './failures';
 import type { BookingStore } from './store';
 
@@ -35,19 +36,19 @@ export function DemoPanel({ store, failures, onReload }: DemoPanelProps) {
   }
 
   return (
-    <aside aria-label="Демо" className="mx-auto max-w-3xl px-4 pb-10">
-      <details className="rounded-md border border-line">
-        <summary className="min-h-11 cursor-pointer px-4 py-2.5 font-medium">
+    <aside aria-label="Демо" className="mx-auto max-w-page px-4 pb-8">
+      <details className="border-t border-line pt-2">
+        <summary className="min-h-control cursor-pointer rounded-control px-3 py-2.5 font-medium transition-colors hover:bg-tint hover:text-accent">
           Демо: проверка ошибок сервера
         </summary>
-        <div className="space-y-5 border-t border-line p-4">
-          <Switch
+        <div className="space-y-5 px-3 pt-3 pb-2">
+          <LabeledSwitch
             label="Конфликт при следующем сохранении"
             description="Другой пользователь займёт выбранное вами время, и сервер ответит ошибкой 409. После этого переключатель выключится сам. Если места для чужой брони нет, например вы меняете только название, он останется включённым."
             checked={conflictOnNextSave}
             onChange={(on) => failures.set({ conflictOnNextSave: on })}
           />
-          <Switch
+          <LabeledSwitch
             label="Ошибка загрузки расписания"
             description="Расписание не загружается, пока переключатель включён. Чтобы вернуть расписание, выключите его и нажмите «Повторить»."
             checked={loadingError}
@@ -71,27 +72,24 @@ export function DemoPanel({ store, failures, onReload }: DemoPanelProps) {
   );
 }
 
-interface SwitchProps {
+interface LabeledSwitchProps {
   label: string;
   description: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }
 
-function Switch({ label, description, checked, onChange }: SwitchProps) {
+function LabeledSwitch({ label, description, checked, onChange }: LabeledSwitchProps) {
   const id = useId();
   return (
     <div>
-      <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-1 font-medium">
+      <label className="flex min-h-control cursor-pointer items-center justify-between gap-4 py-1 font-medium">
         {label}
-        <input
-          type="checkbox"
-          role="switch"
+        <Switch
           name={id}
           checked={checked}
           aria-describedby={`${id}-description`}
           onChange={(event) => onChange(event.target.checked)}
-          className="h-6 w-11 shrink-0 cursor-pointer appearance-none rounded-full border border-muted bg-white p-0.75 before:block before:size-4 before:rounded-full before:bg-muted before:transition-transform checked:border-accent checked:bg-accent checked:before:translate-x-5 checked:before:bg-white motion-reduce:before:transition-none forced-colors:appearance-auto"
         />
       </label>
       <p id={`${id}-description`} className="max-w-prose text-sm text-muted">
@@ -126,7 +124,7 @@ function ResetButton({ onOpen, onReset, onResetClosed }: ResetButtonProps) {
   return (
     <AlertDialog.Root onOpenChange={handleOpenChange}>
       <AlertDialog.Trigger asChild>
-        <Button className="px-4">Сбросить демо-данные</Button>
+        <Button className="-ml-4 px-4 text-accent">Сбросить демо-данные</Button>
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className={overlayClass} />

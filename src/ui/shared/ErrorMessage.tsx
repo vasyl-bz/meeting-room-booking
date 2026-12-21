@@ -1,10 +1,22 @@
-export function ErrorMessage({ children, className = '' }: { children: string; className?: string }) {
+import type { ReactNode } from 'react';
+import { WarningIcon } from './icons';
+
+interface ErrorMessageProps {
+  children: ReactNode;
+  className?: string;
+}
+
+/** Error box. The icon marks it as an error without relying on color. */
+export function ErrorMessage({ children, className = '' }: ErrorMessageProps) {
   return (
-    <p
+    <div
       role="alert"
-      className={`rounded-md border-l-4 border-danger bg-danger-soft px-3 py-2 ${className}`}
+      className={`flex gap-2.5 rounded-control bg-danger-soft px-4 py-3 ${className}`}
     >
-      {children}
-    </p>
+      <span className="mt-1 text-danger">
+        <WarningIcon />
+      </span>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }

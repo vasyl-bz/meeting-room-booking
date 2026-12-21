@@ -1,13 +1,16 @@
 import { useCallback, useRef, useState, type MouseEvent } from 'react';
 import type { Booking } from '../../domain/booking';
 import { getFreeSlots, type FreeSlot } from '../../domain/free-slots';
-import { toDateString } from '../../domain/time';
+import { addDays, toDateString, toTimeString } from '../../domain/time';
 import { Button } from '../shared/Button';
+import { ErrorMessage } from '../shared/ErrorMessage';
+import { ClockIcon } from '../shared/icons';
+import { ThemeButton } from '../theme/ThemeButton';
 import { editButtonId } from './BookingBlock';
 import { BookingFormDialog, type FormTarget } from './BookingFormDialog';
 import { DateNavigation } from './DateNavigation';
 import { DeleteDialog } from './DeleteDialog';
-import { DayTimeline, TimelineSkeleton } from './DayTimeline';
+import { DayTimeline, isWorkingTime, scrollToCurrentTime, TimelineSkeleton } from './DayTimeline';
 import { apiErrorMessages, getErrorMessage } from './error-messages';
 import { findSlotButton } from './FreeSlotBlock';
 import { formatFullDate, formatShortDate, formatTimeRange } from './format';
@@ -40,6 +43,12 @@ export function BookingPage() {
 
   function rememberPressedButton(event: MouseEvent) {
     openerRef.current = event.target instanceof Element ? event.target.closest('button') : null;
+  }
+
+  function showTomorrow() {
+    selectDate(addDays(today, 1));
+    // The pressed button disappears together with today.
+    headingRef.current?.focus();
   }
 
   function closeDialog() {
@@ -76,22 +85,40 @@ export function BookingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
-      <header>
-        <h1 className="font-medium text-muted">Бронирование переговорной</h1>
+    <div>
+      <header className="sticky top-0 z-10 bg-page">
+        <div className="mx-auto flex h-header max-w-page items-center justify-between gap-3 px-4">
+          {/* The message takes the place of the name, so it never covers a control. */}
+          <div className="grid items-center *:col-start-1 *:row-start-1">
+            <h1 className={`font-medium text-muted ${message ? 'opacity-0' : ''}`}>
+              Бронирование переговорной
+            </h1>
+            <ResultMessage message={message} onExpire={hideMessage} />
+          </div>
+          <ThemeButton />
+        </div>
       </header>
-      <main onClickCapture={rememberPressedButton}>
+      <main
+        onClickCapture={rememberPressedButton}
+        className="mx-auto max-w-page px-4 pt-2 pb-8 sm:pt-6"
+      >
         <h2
           ref={headingRef}
           tabIndex={-1}
           aria-live="polite"
-          className="mt-1 mb-5 text-2xl leading-tight font-semibold sm:text-3xl"
+          className="mb-5 text-2xl leading-tight font-semibold tracking-tight text-balance proportional-nums sm:text-3xl"
         >
-          {formatFullDate(date)}
+          {/* A no-break space keeps the day next to its month. */}
+          {formatFullDate(date).replace(/(\d) /, '$1\u00a0')}
         </h2>
-        <DayView date={date} now={now} onSelectDate={selectDate} onOpenDialog={openDialog} />
+        <DayView
+          date={date}
+          now={now}
+          onSelectDate={selectDate}
+          onShowTomorrow={showTomorrow}
+          onOpenDialog={openDialog}
+        />
       </main>
-      <ResultMessage message={message} onExpire={hideMessage} />
       {dialog?.mode === 'delete' && (
         <DeleteDialog
           booking={dialog.booking}
@@ -124,14 +151,19 @@ interface DayViewProps {
   date: string;
   now: Date;
   onSelectDate: (date: string) => void;
+  onShowTomorrow: () => void;
   onOpenDialog: (dialog: OpenDialog) => void;
 }
 
-function DayView({ date, now, onSelectDate, onOpenDialog }: DayViewProps) {
+function DayView({ date, now, onSelectDate, onShowTomorrow, onOpenDialog }: DayViewProps) {
   const { data: bookings, error, isFetching, refetch } = useBookings(date);
   const today = toDateString(now);
+  const time = toTimeString(now);
   const slots = bookings ? getFreeSlots(date, bookings, now) : [];
   const summary = bookings && getDaySummary(date, bookings, slots, today);
+
+  const hasFreeTime = slots.some(({ bookable }) => bookable);
+  const showCurrentTime = date === today && isWorkingTime(time);
 
   const openCreateForm = (start: string) => onOpenDialog({ mode: 'create', date, start });
 
@@ -141,7 +173,7 @@ function DayView({ date, now, onSelectDate, onOpenDialog }: DayViewProps) {
         <DateNavigation date={date} today={today} onSelect={onSelectDate} />
         <Button
           variant="primary"
-          className="w-full px-4 sm:w-auto"
+          className="w-full px-6 sm:w-auto"
           disabled={!bookings || date < today}
           onClick={() => openCreateForm(slots.find(({ bookable }) => bookable)?.start ?? '')}
         >
@@ -150,17 +182,22 @@ function DayView({ date, now, onSelectDate, onOpenDialog }: DayViewProps) {
       </div>
 
       {error && (
-        <div role="alert" className="mt-6 rounded-md bg-surface p-4">
+        <ErrorMessage className="mt-5">
           <p className="font-semibold">
             {bookings
               ? 'Расписание не обновилось, показаны прежние данные'
               : 'Не удалось загрузить расписание'}
           </p>
           <p className="mt-1">{getErrorMessage(error)}</p>
-          <Button className="mt-3 px-4" disabled={isFetching} onClick={() => void refetch()}>
+          <Button
+            variant="primary"
+            className="mt-3 mb-1 px-4"
+            disabled={isFetching}
+            onClick={() => void refetch()}
+          >
             {isFetching ? 'Загружаем…' : 'Повторить'}
           </Button>
-        </div>
+        </ErrorMessage>
       )}
 
       {!bookings && !error && (
@@ -172,10 +209,30 @@ function DayView({ date, now, onSelectDate, onOpenDialog }: DayViewProps) {
         </>
       )}
 
-      {summary && (
-        <p role="status" className="mt-5">
-          {summary}
-        </p>
+      {bookings && (summary || showCurrentTime) && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4">
+          {summary && (
+            <p role="status" className="text-muted">
+              {summary}
+            </p>
+          )}
+          <div className="-ml-4 flex">
+            {date === today && !hasFreeTime && (
+              <Button className="px-4 text-accent" onClick={onShowTomorrow}>
+                Показать завтра
+              </Button>
+            )}
+            {showCurrentTime && (
+              <Button
+                className="flex items-center gap-1.5 px-4 text-accent"
+                onClick={scrollToCurrentTime}
+              >
+                <ClockIcon />
+                Сейчас {time}
+              </Button>
+            )}
+          </div>
+        </div>
       )}
       {bookings && (
         <DayTimeline

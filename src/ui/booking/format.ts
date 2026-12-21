@@ -12,8 +12,33 @@ const shortDateFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month
 
 /** For example, "Среда, 11 марта 2026 г." */
 export function formatFullDate(date: string): string {
-  const text = fullDateFormat.format(parseDate(date));
+  return capitalize(fullDateFormat.format(parseDate(date)));
+}
+
+function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+const monthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'long' });
+
+export const WEEKDAYS = [
+  { short: 'Пн', long: 'Понедельник' },
+  { short: 'Вт', long: 'Вторник' },
+  { short: 'Ср', long: 'Среда' },
+  { short: 'Чт', long: 'Четверг' },
+  { short: 'Пт', long: 'Пятница' },
+  { short: 'Сб', long: 'Суббота' },
+  { short: 'Вс', long: 'Воскресенье' },
+];
+
+/** For example, "Март 2026" */
+export function formatMonth(date: string): string {
+  return `${capitalize(monthFormat.format(parseDate(date)))} ${date.slice(0, 4)}`;
+}
+
+/** For example, "11.03.2026" */
+export function formatNumericDate(date: string): string {
+  return date.split('-').reverse().join('.');
 }
 
 /** For example, "11 марта" */
