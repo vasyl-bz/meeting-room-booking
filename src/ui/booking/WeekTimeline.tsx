@@ -6,6 +6,7 @@ import { toDateString, toTimeString } from '../../domain/time';
 import { editButtonId } from './BookingBlock';
 import { getBookingColor, getOwnerLabel, getProgressLabel, OwnerIcon } from './booking-look';
 import { getWeek } from './calendar-grid';
+import { isWithinLimits } from './date-limits';
 import { FreeSlotBlock } from './FreeSlotBlock';
 import { formatDayName, formatFullDate, formatTimeRange, getTitle, WEEKDAYS } from './format';
 import { CurrentTimeLabel, ElapsedTime, HourLines, isWorkingTime } from './TimeScale';
@@ -82,6 +83,8 @@ function DayColumn({
 }: DayColumnProps) {
   const isToday = date === toDateString(now);
   const time = toTimeString(now);
+  // The first and the last week reach a few days beyond the limits.
+  const canOpen = isWithinLimits(date);
 
   return (
     <li className="relative flex min-w-0 flex-col">
@@ -91,8 +94,9 @@ function DayColumn({
           type="button"
           aria-label={formatFullDate(date)}
           aria-current={isToday ? 'date' : undefined}
+          disabled={!canOpen}
           onClick={() => onOpenDay(date)}
-          className={`flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-control text-sm font-medium transition-colors -outline-offset-2 hover:bg-tint hover:text-accent compact:h-8 compact:flex-col compact:gap-0 compact:text-xs compact:leading-3.5 compact:after:absolute compact:after:inset-0 compact:after:z-2 compact:after:rounded-md compact:active:after:bg-tint ${isToday ? 'font-semibold text-accent inset-ring-2 inset-ring-accent' : ''}`}
+          className={`flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-control text-sm font-medium transition-colors -outline-offset-2 hover:bg-tint hover:text-accent compact:h-8 compact:flex-col compact:gap-0 compact:text-xs compact:leading-3.5 compact:after:absolute compact:after:inset-0 compact:after:z-2 compact:after:rounded-md compact:active:after:bg-tint disabled:pointer-events-none ${isToday ? 'font-semibold text-accent inset-ring-2 inset-ring-accent' : ''}`}
         >
           <span className={isToday ? '' : 'text-muted'}>{weekday}</span>
           <span>{Number(date.slice(8))}</span>
@@ -140,7 +144,7 @@ function DayColumn({
 function getItems(date: string, bookings: readonly Booking[], now: Date): (Booking | FreeSlot)[] {
   return [
     ...bookings.filter((booking) => booking.date === date),
-    ...getFreeSlots(date, bookings, now).filter(({ bookable }) => bookable),
+    ...getFreeSlots(date, bookings, now).filter(({ bookable }) => bookable && isWithinLimits(date)),
   ].sort((a, b) => a.start.localeCompare(b.start));
 }
 

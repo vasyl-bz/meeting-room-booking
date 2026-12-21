@@ -122,6 +122,24 @@ describe('calendar', () => {
     expect(openButton()).toHaveFocus();
   });
 
+  it.each([
+    ['2000-01-20', 'Предыдущий месяц', '{PageUp}{ArrowLeft}', '2000-01-01', '1999-12-31'],
+    ['2100-12-20', 'Следующий месяц', '{PageDown}{ArrowRight}', '2100-12-31', '2101-01-01'],
+  ])('goes no further than the limit from %s', async (value, arrow, keys, limit, outside) => {
+    const { user, onChange } = await openCalendar(value);
+    await user.keyboard(keys);
+    expect(day(limit)).toHaveFocus();
+
+    const shown = month();
+    await user.click(within(calendar()).getByRole('button', { name: arrow }));
+    expect(month()).toBe(shown);
+
+    await user.click(day(outside));
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(day(limit));
+    expect(onChange).toHaveBeenCalledWith(limit);
+  });
+
   it('keeps Tab inside, with one stop for all days', async () => {
     const { user } = await openCalendar();
     await user.tab();

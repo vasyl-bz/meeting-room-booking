@@ -13,6 +13,7 @@ import { controlClass } from '../shared/Field';
 import { CalendarIcon, ChevronIcon } from '../shared/icons';
 import { formatFullDate, formatMonth, formatNumericDate, WEEKDAYS } from './format';
 import { addMonths, getMonthWeeks, isSameMonth, startOfWeek } from './calendar-grid';
+import { clampDate, MAX_DATE, MIN_DATE } from './date-limits';
 
 interface DatePickerProps {
   ref?: Ref<HTMLButtonElement>;
@@ -35,7 +36,7 @@ export function DatePicker({
   ref,
   value,
   today,
-  min,
+  min = MIN_DATE,
   onChange,
   className = '',
   ...buttonProps
@@ -89,7 +90,7 @@ interface CalendarProps {
   boxRef: RefObject<HTMLDivElement | null>;
   selected: string;
   today: string;
-  min: string | undefined;
+  min: string;
   onSelect: (date: string) => void;
   onEscape: () => void;
   onLeave: () => void;
@@ -137,15 +138,21 @@ function Calendar({ boxRef, selected, today, min, onSelect, onEscape, onLeave }:
 
   function handleDayKey(event: KeyboardEvent) {
     const target = getKeyTarget(event, current);
-    if (target) {
-      event.preventDefault();
+    if (!target) {
+      return;
+    }
+    event.preventDefault();
+    const next = clampDate(target);
+    if (next !== current) {
       moveFocus.current = true;
-      setCurrent(target);
+      setCurrent(next);
     }
   }
 
+  const isFirstMonth = isSameMonth(current, MIN_DATE);
+  const isLastMonth = isSameMonth(current, MAX_DATE);
   const monthButton =
-    'grid size-control cursor-pointer place-items-center rounded-full transition-colors hover:bg-tint hover:text-accent';
+    'grid size-control cursor-pointer place-items-center rounded-full transition-colors hover:bg-tint hover:text-accent aria-disabled:cursor-default aria-disabled:bg-transparent aria-disabled:text-line';
   return (
     <div
       ref={panelRef}
@@ -161,7 +168,8 @@ function Calendar({ boxRef, selected, today, min, onSelect, onEscape, onLeave }:
         <button
           type="button"
           aria-label="Предыдущий месяц"
-          onClick={() => setCurrent(addMonths(current, -1))}
+          aria-disabled={isFirstMonth}
+          onClick={() => !isFirstMonth && setCurrent(addMonths(current, -1))}
           className={monthButton}
         >
           <ChevronIcon direction="left" />
@@ -172,7 +180,8 @@ function Calendar({ boxRef, selected, today, min, onSelect, onEscape, onLeave }:
         <button
           type="button"
           aria-label="Следующий месяц"
-          onClick={() => setCurrent(addMonths(current, 1))}
+          aria-disabled={isLastMonth}
+          onClick={() => !isLastMonth && setCurrent(addMonths(current, 1))}
           className={monthButton}
         >
           <ChevronIcon direction="right" />
@@ -198,7 +207,7 @@ function Calendar({ boxRef, selected, today, min, onSelect, onEscape, onLeave }:
                     selected={date === selected}
                     isToday={date === today}
                     outside={!isSameMonth(date, current)}
-                    unavailable={min !== undefined && date < min}
+                    unavailable={date < min || date > MAX_DATE}
                     focusable={date === current}
                     onSelect={onSelect}
                   />

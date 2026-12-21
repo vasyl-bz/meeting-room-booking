@@ -1,17 +1,18 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { isValidDate } from '../../domain/time';
+import { isWithinLimits } from './date-limits';
 
 export type View = 'day' | 'week';
 
 /**
  * Keeps the date and the view in the URL (?date=YYYY-MM-DD&view=week). The day view has
- * no parameter. A missing or invalid date is replaced with today, so the address can
+ * no parameter. A missing, invalid or too distant date is replaced with today, so the address can
  * always be shared.
  */
 export function useScheduleUrl(today: string) {
   const params = new URLSearchParams(useSyncExternalStore(subscribe, readSearch));
   const param = params.get('date');
-  const date = param !== null && isValidDate(param) ? param : today;
+  const date = param !== null && isValidDate(param) && isWithinLimits(param) ? param : today;
   const view: View = params.get('view') === 'week' ? 'week' : 'day';
 
   useEffect(() => {

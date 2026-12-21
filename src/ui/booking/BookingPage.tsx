@@ -36,6 +36,7 @@ export function BookingPage() {
   const hideMessage = useCallback(() => setMessage(undefined), []);
 
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusHeading = useCallback(() => headingRef.current?.focus(), []);
   /** The last pressed button. Safari does not focus buttons on click, so activeElement is not enough. */
   const openerRef = useRef<HTMLButtonElement>(null);
   /** What the dialog was about and how it ended. Used once the dialog is gone. */
@@ -54,7 +55,7 @@ export function BookingPage() {
   function openDay(day: string) {
     open(day, 'day');
     // The pressed button disappears together with its day or week.
-    headingRef.current?.focus();
+    focusHeading();
   }
 
   function closeDialog() {
@@ -130,6 +131,7 @@ export function BookingPage() {
             now={now}
             onSelectDate={open}
             onOpenDay={openDay}
+            onFocusLost={focusHeading}
             onOpenDialog={openDialog}
           />
         ) : (
@@ -138,6 +140,7 @@ export function BookingPage() {
             now={now}
             onSelectDate={open}
             onShowTomorrow={() => openDay(addDays(today, 1))}
+            onFocusLost={focusHeading}
             onOpenDialog={openDialog}
           />
         )}

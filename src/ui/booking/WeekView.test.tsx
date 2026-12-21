@@ -78,7 +78,7 @@ describe('view in the URL', () => {
     expect(screen.queryByRole('list', { name: 'Расписание недели' })).toBeNull();
   });
 
-  it.each(['?view=week', '?date=2026-02-30&view=week'])('opens "%s" on today', async (search) => {
+  it.each(['?view=week', '?date=2026-02-30&view=week', '?date=9999-12-31&view=week'])('opens "%s" on today', async (search) => {
     openPage(search);
     await findWeek();
     expect(heading()).toHaveTextContent('9–15 марта 2026 г.');
@@ -122,6 +122,25 @@ describe('view in the URL', () => {
     await user.click(button('Сегодня'));
     expect(heading()).toHaveTextContent('9–15 марта 2026 г.');
     expect(window.location.search).toBe(`?date=${TODAY}&view=week`);
+  });
+
+  it.each([
+    ['2000-01-01', 'Предыдущая неделя', 'Пятница, 31 декабря 1999 г.', 'Суббота, 1 января 2000 г.'],
+    ['2100-12-31', 'Следующая неделя', 'Суббота, 1 января 2101 г.', 'Пятница, 31 декабря 2100 г.'],
+  ])('shows the week of %s, but goes no further', async (limit, outwards, outside, inside) => {
+    const { user } = await openWeek(limit);
+    await user.click(button(outwards));
+    expect(window.location.search).toBe(`?date=${limit}&view=week`);
+
+    expect(dayButton(outside)).toBeDisabled();
+    expect(within(column(outside)).queryByRole('button')).toBeNull();
+    expect(dayButton(inside)).toBeEnabled();
+  });
+
+  it('reaches the last week from any day of the week before', async () => {
+    const { user } = await openWeek('2100-12-26');
+    await user.click(button('Следующая неделя'));
+    expect(window.location.search).toBe('?date=2100-12-31&view=week');
   });
 
   it('opens the week of a day picked in the calendar', async () => {

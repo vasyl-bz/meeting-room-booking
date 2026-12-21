@@ -9,17 +9,29 @@ import { LoadError } from './LoadError';
 import type { OpenDialog } from './open-dialog';
 import { useBookings } from './queries';
 import { isWorkingTime } from './TimeScale';
+import { useRetry } from './use-retry';
 
 interface DayViewProps {
   date: string;
   now: Date;
   onSelectDate: (date: string) => void;
   onShowTomorrow: () => void;
+  /** Called when the focused element disappears. */
+  onFocusLost: () => void;
   onOpenDialog: (dialog: OpenDialog) => void;
 }
 
-export function DayView({ date, now, onSelectDate, onShowTomorrow, onOpenDialog }: DayViewProps) {
-  const { data: bookings, error, isFetching, refetch } = useBookings(date);
+export function DayView({
+  date,
+  now,
+  onSelectDate,
+  onShowTomorrow,
+  onFocusLost,
+  onOpenDialog,
+}: DayViewProps) {
+  const query = useBookings(date);
+  const { data: bookings, isFetching } = query;
+  const { error, retry } = useRetry(date, query);
   const today = toDateString(now);
   const time = toTimeString(now);
   const slots = bookings ? getFreeSlots(date, bookings, now) : [];
@@ -49,7 +61,8 @@ export function DayView({ date, now, onSelectDate, onShowTomorrow, onOpenDialog 
           error={error}
           outdated={bookings !== undefined}
           loading={isFetching}
-          onRetry={() => void refetch()}
+          onRetry={retry}
+          onFocusLost={onFocusLost}
         />
       )}
 

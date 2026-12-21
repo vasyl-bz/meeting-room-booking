@@ -1,9 +1,11 @@
 import { toDateString } from '../../domain/time';
 import { OTHER_COLOR, OWN_COLOR, OwnerIcon } from './booking-look';
+import { startOfWeek } from './calendar-grid';
 import { DateNavigation } from './DateNavigation';
 import { LoadError } from './LoadError';
 import type { OpenDialog } from './open-dialog';
 import { useWeekBookings } from './queries';
+import { useRetry } from './use-retry';
 import { WeekTimeline } from './WeekTimeline';
 
 interface WeekViewProps {
@@ -11,11 +13,22 @@ interface WeekViewProps {
   now: Date;
   onSelectDate: (date: string) => void;
   onOpenDay: (date: string) => void;
+  /** Called when the focused element disappears. */
+  onFocusLost: () => void;
   onOpenDialog: (dialog: OpenDialog) => void;
 }
 
-export function WeekView({ date, now, onSelectDate, onOpenDay, onOpenDialog }: WeekViewProps) {
-  const { data: bookings, error, isFetching, refetch } = useWeekBookings(date);
+export function WeekView({
+  date,
+  now,
+  onSelectDate,
+  onOpenDay,
+  onFocusLost,
+  onOpenDialog,
+}: WeekViewProps) {
+  const query = useWeekBookings(date);
+  const { data: bookings, isFetching } = query;
+  const { error, retry } = useRetry(startOfWeek(date), query);
 
   return (
     <>
@@ -41,7 +54,8 @@ export function WeekView({ date, now, onSelectDate, onOpenDay, onOpenDialog }: W
           error={error}
           outdated={bookings !== undefined}
           loading={isFetching}
-          onRetry={() => void refetch()}
+          onRetry={retry}
+          onFocusLost={onFocusLost}
         />
       )}
       {(bookings || !error) && (

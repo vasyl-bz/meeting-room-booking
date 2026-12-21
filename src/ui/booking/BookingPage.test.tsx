@@ -52,7 +52,15 @@ describe('date in the URL', () => {
     expect(await findItem('Планирование спринта')).toBeInTheDocument();
   });
 
-  it.each(['', '?date=', '?date=2026-02-30', '?date=tomorrow'])(
+  it.each([
+    '',
+    '?date=',
+    '?date=2026-02-30',
+    '?date=tomorrow',
+    '?date=1999-12-31',
+    '?date=2101-01-01',
+    '?date=9999-12-31',
+  ])(
     'replaces "%s" with today',
     (search) => {
       const entries = window.history.length;
@@ -63,6 +71,20 @@ describe('date in the URL', () => {
       expect(window.history.length).toBe(entries);
     },
   );
+
+  it.each([
+    ['2000-01-01', 'Предыдущий день', 'Следующий день', '2000-01-02'],
+    ['2100-12-31', 'Следующий день', 'Предыдущий день', '2100-12-30'],
+  ])('opens %s, but the arrows go no further', async (limit, outwards, inwards, neighbour) => {
+    const { user } = openDay(limit);
+    const arrow = screen.getByRole('button', { name: outwards });
+    expect(arrow).toHaveAttribute('aria-disabled', 'true');
+    await user.click(arrow);
+    expect(window.location.search).toBe(`?date=${limit}`);
+
+    await user.click(screen.getByRole('button', { name: inwards }));
+    expect(window.location.search).toBe(`?date=${neighbour}`);
+  });
 
   it('changes the date with the buttons and the calendar', async () => {
     const { user } = openDay(TODAY);
@@ -298,6 +320,77 @@ describe('states of the day', () => {
     server.resetHandlers();
     await user.click(screen.getByRole('button', { name: 'Повторить' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+});
+
+describe('focus after «Повторить»', () => {
+  const VIEWS = [
+    ['day', `?date=${TOMORROW}`],
+    ['week', `?date=${TOMORROW}&view=week`],
+  ];
+
+  it.each(VIEWS)('stays on the button until the %s is loaded, then moves to the heading', async (_, search) => {
+    failures.set({ loadingError: true });
+    const { user } = openPage(search);
+    const button = await screen.findByRole('button', { name: 'Повторить' });
+
+    let answer = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let requests = 0;
+    server.use(
+      http.get(API_URL, async () => {
+        requests += 1;
+        await waiting;
+        return HttpResponse.json({ code: 'VALIDATION' }, { status: 422 });
+      }),
+    );
+    button.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(button).toHaveTextContent('Загружаем…'));
+    expect(button).toHaveFocus();
+    // Browsers, unlike jsdom, take the focus away from a disabled button.
+    expect(button).toBeEnabled();
+
+    answer();
+    await waitFor(() => expect(button).toHaveTextContent('Повторить'));
+    expect(button).toHaveFocus();
+    expect(requests).toBe(1);
+
+    server.resetHandlers();
+    failures.set({ loadingError: false });
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(heading()).toHaveFocus();
+  });
+
+  it('is left alone if the user has already moved on, and a second press sends nothing', async () => {
+    const { queryClient, user } = openDay(TOMORROW);
+    await findTimeline();
+    server.use(http.get(API_URL, () => HttpResponse.error()));
+    await act(() => queryClient.invalidateQueries());
+
+    let answer = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    let requests = 0;
+    server.use(
+      http.get(API_URL, async () => {
+        requests += 1;
+        await waiting;
+        return HttpResponse.json([]);
+      }),
+    );
+    await user.dblClick(await screen.findByRole('button', { name: 'Повторить' }));
+    const next = screen.getByRole('button', { name: 'Следующий день' });
+    act(() => next.focus());
+
+    answer();
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(next).toHaveFocus();
+    expect(requests).toBe(1);
   });
 });
 
